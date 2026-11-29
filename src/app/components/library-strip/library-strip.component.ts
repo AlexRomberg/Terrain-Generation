@@ -1,6 +1,8 @@
 import { Component, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
+  LucideCheck,
+  LucideLink,
   LucideLoaderCircle,
   LucidePencil,
   LucidePlus,
@@ -11,11 +13,15 @@ import { Autofocus } from '../../directives/autofocus.directive';
 import { LibraryEntry } from '../../services/library-store';
 import { LibraryService, ThumbnailCapture } from '../../services/library.service';
 
+const COPIED_FEEDBACK_MS = 2000;
+
 @Component({
   selector: 'app-library-strip',
   imports: [
     FormsModule,
     Autofocus,
+    LucideCheck,
+    LucideLink,
     LucideLoaderCircle,
     LucidePencil,
     LucidePlus,
@@ -35,6 +41,7 @@ export class LibraryStrip {
   protected saveFormOpen = signal(false);
   protected newName = signal('');
   protected renamingId = signal<string | undefined>(undefined);
+  protected copiedId = signal<string | undefined>(undefined);
   protected renameValue = signal('');
 
   protected openSaveForm() {
@@ -50,6 +57,17 @@ export class LibraryStrip {
 
   protected apply(entry: LibraryEntry) {
     this.library.apply(entry);
+  }
+
+  protected async copyShareLink(entry: LibraryEntry) {
+    if (await this.library.copyShareLink(entry)) {
+      this.copiedId.set(entry.id);
+      setTimeout(() => {
+        if (this.copiedId() === entry.id) {
+          this.copiedId.set(undefined);
+        }
+      }, COPIED_FEEDBACK_MS);
+    }
   }
 
   protected remove(entry: LibraryEntry) {

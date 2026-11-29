@@ -1,6 +1,7 @@
 import { inject, Service, signal } from '@angular/core';
 import { errorMessage } from '../models/errorMessage';
 import { finalKey, pipelineSteps } from '../models/pipelineConfig';
+import { toShareParams } from '../models/shareLink';
 import { LayerState } from './layer-state.service';
 import { LibraryEntry, LibraryStore, StoredResult } from './library-store';
 import { RenderService } from './render.service';
@@ -72,6 +73,18 @@ export class LibraryService {
       this.message.set(`Saving failed: ${errorMessage(error)}`);
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  async copyShareLink(entry: LibraryEntry) {
+    const url = new URL(location.pathname, location.origin);
+    url.search = toShareParams(entry.config).toString();
+    try {
+      await navigator.clipboard.writeText(url.href);
+      return true;
+    } catch (error) {
+      this.message.set(`Copying the link failed: ${errorMessage(error)}`);
+      return false;
     }
   }
 
