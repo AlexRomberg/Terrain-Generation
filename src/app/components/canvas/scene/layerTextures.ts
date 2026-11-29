@@ -6,7 +6,7 @@ type PixelWriter = (pixels: Uint8Array, target: number, source: number) => void;
 export class LayerTextures {
   private readonly pixelCache = new WeakMap<Float32Array | Uint8ClampedArray, Uint8Array>();
 
-  constructor(private readonly anisotropy: number) { }
+  constructor(private readonly anisotropy: number) {}
 
   create(image: LayerImage) {
     const size = textureSize(image);

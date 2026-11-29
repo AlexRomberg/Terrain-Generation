@@ -21,7 +21,9 @@ const COMBINE_MODES = {
 type CombineMode = keyof typeof COMBINE_MODES;
 
 const parameters = {
-  expression: textParam('f(x, y) =', '(1 - x) * 2', (expression) => FunctionFilter.validateExpression(expression)),
+  expression: textParam('f(x, y) =', '(1 - x) * 2', (expression) =>
+    FunctionFilter.validateExpression(expression),
+  ),
   mode: selectParam<CombineMode>('Apply as', 'add', [
     { value: 'add', label: 'Add' },
     { value: 'average', label: 'Average' },
@@ -43,7 +45,9 @@ export class FunctionFilter implements FilterLayer<typeof parameters> {
     }
 
     const combine = COMBINE_MODES[mode];
-    const elevation = source.elevation.map((value, index) => combine(value, field.elevation[index]));
+    const elevation = source.elevation.map((value, index) =>
+      combine(value, field.elevation[index]),
+    );
     return layerImage('Function Result', source.size, elevation, source.color);
   }
 
@@ -54,14 +58,22 @@ export class FunctionFilter implements FilterLayer<typeof parameters> {
 
   private elevationField(expression: string, report: ProgressReporter) {
     try {
-      return layerImage(`f(x, y) = ${expression}`, SIZE, this.sampleElevation(FunctionFilter.compileExpression(expression), report));
+      return layerImage(
+        `f(x, y) = ${expression}`,
+        SIZE,
+        this.sampleElevation(FunctionFilter.compileExpression(expression), report),
+      );
     } catch {
       return undefined;
     }
   }
 
   private static compileExpression(expression: string) {
-    const elevationAt = new Function('x', 'y', `const { ${MATH_NAMES} } = Math; return (${expression});`) as ElevationFunction;
+    const elevationAt = new Function(
+      'x',
+      'y',
+      `const { ${MATH_NAMES} } = Math; return (${expression});`,
+    ) as ElevationFunction;
     if (typeof elevationAt(0, 0) !== 'number') {
       throw new Error('The function has to return a number');
     }

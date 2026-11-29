@@ -43,7 +43,11 @@ export interface HydrologySettings {
   terrainSlope: SlopeMap;
 }
 
-export function computeHydrology(domain: Domain, nodes: RiverNode[], settings: HydrologySettings): Hydrology {
+export function computeHydrology(
+  domain: Domain,
+  nodes: RiverNode[],
+  settings: HydrologySettings,
+): Hydrology {
   const voronoi = calculateVoronoi(nodes, domain.size);
   const topology = calculateVoronoiTopology(voronoi, domain.size, domain.land);
   const pixelArea = settings.metersPerPixel * settings.metersPerPixel;
@@ -60,7 +64,9 @@ export function computeHydrology(domain: Domain, nodes: RiverNode[], settings: H
   }
 
   const crestHeight = ({ x, y, cells }: { x: number; y: number; cells: number[] }) => {
-    const nearest = Math.min(...cells.map((cell) => Math.hypot(x - voronoi.points[cell].x, y - voronoi.points[cell].y)));
+    const nearest = Math.min(
+      ...cells.map((cell) => Math.hypot(x - voronoi.points[cell].x, y - voronoi.points[cell].y)),
+    );
     const highest = Math.max(...cells.map((cell) => nodes[cell].z));
     return highest + settings.terrainSlope(x, y) * nearest * settings.metersPerPixel;
   };
@@ -75,11 +81,20 @@ export function computeHydrology(domain: Domain, nodes: RiverNode[], settings: H
     vertices.push({ ...vertex, border: true, z: crestHeight(vertex) });
   }
 
-  return { voronoi, cellArea, drainageArea, flow, vertices, cells: buildCells(nodes, voronoi, vertices) };
+  return {
+    voronoi,
+    cellArea,
+    drainageArea,
+    flow,
+    vertices,
+    cells: buildCells(nodes, voronoi, vertices),
+  };
 }
 
 export function flowFromArea(squareMeters: number) {
-  return FLOW_COEFFICIENT * Math.pow(squareMeters / SQUARE_METERS_PER_SQUARE_KILOMETER, FLOW_EXPONENT);
+  return (
+    FLOW_COEFFICIENT * Math.pow(squareMeters / SQUARE_METERS_PER_SQUARE_KILOMETER, FLOW_EXPONENT)
+  );
 }
 
 function borderVertices(voronoi: VoronoiResult, size: number) {
@@ -105,7 +120,8 @@ function borderVertices(voronoi: VoronoiResult, size: number) {
         continue;
       }
       const along = bisectorOnBorder(points[a], points[b], side.horizontal, side.fixed);
-      const position = along !== undefined && Math.abs(along - (t + 0.5)) <= BORDER_TOLERANCE ? along : t + 0.5;
+      const position =
+        along !== undefined && Math.abs(along - (t + 0.5)) <= BORDER_TOLERANCE ? along : t + 0.5;
       result.push({ ...side.at(position), cells: [Math.min(a, b), Math.max(a, b)] });
     }
   }
@@ -123,7 +139,9 @@ function borderVertices(voronoi: VoronoiResult, size: number) {
 }
 
 function bisectorOnBorder(a: Point, b: Point, horizontal: boolean, fixed: number) {
-  const [aAlong, aAcross, bAlong, bAcross] = horizontal ? [a.x, a.y, b.x, b.y] : [a.y, a.x, b.y, b.x];
+  const [aAlong, aAcross, bAlong, bAcross] = horizontal
+    ? [a.x, a.y, b.x, b.y]
+    : [a.y, a.x, b.y, b.x];
   const denominator = 2 * (bAlong - aAlong);
   if (denominator === 0) {
     return undefined;
@@ -153,7 +171,9 @@ function buildCells(nodes: RiverNode[], voronoi: VoronoiResult, vertices: CrestV
     if (ring.length >= 2) {
       ring.forEach((from, i) => {
         const to = ring[(i + 1) % ring.length];
-        const neighbour = vertices[from].cells.find((other) => other !== cell && vertices[to].cells.includes(other));
+        const neighbour = vertices[from].cells.find(
+          (other) => other !== cell && vertices[to].cells.includes(other),
+        );
         if (neighbour === undefined) {
           edges.push({ from, to, kind: 'border', neighbour: -1 });
           return;

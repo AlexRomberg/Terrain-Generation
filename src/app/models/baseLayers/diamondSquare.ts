@@ -27,8 +27,18 @@ const EARLIER_POINT_COLOR: Color = [0, 120, 255];
 const LINE_WIDTH = 6;
 const NEW_POINT_WIDTH = 32;
 const EARLIER_POINT_WIDTH = 24;
-const DIAMOND_NEIGHBOURS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
-const SQUARE_NEIGHBOURS = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+const DIAMOND_NEIGHBOURS = [
+  [-1, -1],
+  [-1, 1],
+  [1, -1],
+  [1, 1],
+];
+const SQUARE_NEIGHBOURS = [
+  [0, -1],
+  [0, 1],
+  [-1, 0],
+  [1, 0],
+];
 const LAYER_PROGRESS_SHARE = 0.6;
 
 const parameters = {
@@ -54,11 +64,16 @@ export class DiamondSquare implements BaseLayer<typeof parameters> {
 
   renderLayers(params: DiamondSquareParams, { seed, report }: RenderContext) {
     const phases: PhaseRecord[] = [];
-    const points = this.runDiamondSquare(params, seed, scaleReport(report, 0, LAYER_PROGRESS_SHARE), (phase, pass, step) => {
-      if (pass <= VISUALIZED_PASSES) {
-        phases.push({ phase, pass, step });
-      }
-    });
+    const points = this.runDiamondSquare(
+      params,
+      seed,
+      scaleReport(report, 0, LAYER_PROGRESS_SHARE),
+      (phase, pass, step) => {
+        if (pass <= VISUALIZED_PASSES) {
+          phases.push({ phase, pass, step });
+        }
+      },
+    );
     const heights = this.heights(points);
     const min = heights.reduce((a, b) => Math.min(a, b), Infinity);
     const max = heights.reduce((a, b) => Math.max(a, b), -Infinity);
@@ -78,7 +93,11 @@ export class DiamondSquare implements BaseLayer<typeof parameters> {
   }
 
   private toImage(heights: Float32Array) {
-    return layerImage('Diamond Square', SIZE, heights.map((height) => height * UNIT_TO_ELEVATION));
+    return layerImage(
+      'Diamond Square',
+      SIZE,
+      heights.map((height) => height * UNIT_TO_ELEVATION),
+    );
   }
 
   private heights(points: Points) {
@@ -91,12 +110,25 @@ export class DiamondSquare implements BaseLayer<typeof parameters> {
     return heights;
   }
 
-  private renderPhase(points: Points, { phase, pass, step }: PhaseRecord, elevation: Float32Array, min: number, max: number) {
-    const image = layerImage(`Pass ${pass}: ${phase}`, SIZE, elevation, new Uint8ClampedArray(SIZE * SIZE * 3));
+  private renderPhase(
+    points: Points,
+    { phase, pass, step }: PhaseRecord,
+    elevation: Float32Array,
+    min: number,
+    max: number,
+  ) {
+    const image = layerImage(
+      `Pass ${pass}: ${phase}`,
+      SIZE,
+      elevation,
+      new Uint8ClampedArray(SIZE * SIZE * 3),
+    );
     const distance = Math.floor(step / 2);
     const neighbours = phase === 'Diamond' ? DIAMOND_NEIGHBOURS : SQUARE_NEIGHBOURS;
     const visitNewPoints = (visit: (x: number, y: number) => void) =>
-      phase === 'Diamond' ? this.forEachDiamondPoint(step, visit) : this.forEachSquarePoint(step, visit);
+      phase === 'Diamond'
+        ? this.forEachDiamondPoint(step, visit)
+        : this.forEachSquarePoint(step, visit);
 
     this.fillNearestHeights(points, image.color!, phase, step, min, max);
 
@@ -107,16 +139,31 @@ export class DiamondSquare implements BaseLayer<typeof parameters> {
         if (neighbourX < 0 || neighbourX >= SIZE || neighbourY < 0 || neighbourY >= SIZE) {
           continue;
         }
-        drawLine(image, x, y, neighbourX, neighbourY, { color: NEW_POINT_COLOR, strokeWidth: LINE_WIDTH });
-        drawPixel(image, neighbourX, neighbourY, { color: EARLIER_POINT_COLOR, strokeWidth: EARLIER_POINT_WIDTH });
+        drawLine(image, x, y, neighbourX, neighbourY, {
+          color: NEW_POINT_COLOR,
+          strokeWidth: LINE_WIDTH,
+        });
+        drawPixel(image, neighbourX, neighbourY, {
+          color: EARLIER_POINT_COLOR,
+          strokeWidth: EARLIER_POINT_WIDTH,
+        });
       }
     });
-    visitNewPoints((x, y) => drawPixel(image, x, y, { color: NEW_POINT_COLOR, strokeWidth: NEW_POINT_WIDTH }));
+    visitNewPoints((x, y) =>
+      drawPixel(image, x, y, { color: NEW_POINT_COLOR, strokeWidth: NEW_POINT_WIDTH }),
+    );
 
     return image;
   }
 
-  private fillNearestHeights(points: Points, color: Uint8ClampedArray, phase: Phase, step: number, min: number, max: number) {
+  private fillNearestHeights(
+    points: Points,
+    color: Uint8ClampedArray,
+    phase: Phase,
+    step: number,
+    min: number,
+    max: number,
+  ) {
     const halfStep = Math.floor(step / 2);
     const spacing = phase === 'Square' ? halfStep : step;
     const range = max - min || 1;
@@ -215,7 +262,14 @@ export class DiamondSquare implements BaseLayer<typeof parameters> {
     }
   }
 
-  private diamondStep(points: Points, step: number, scale: number, x: number, y: number, rnd: SrandInstance) {
+  private diamondStep(
+    points: Points,
+    step: number,
+    scale: number,
+    x: number,
+    y: number,
+    rnd: SrandInstance,
+  ) {
     const distance = Math.floor(step / 2);
 
     const corners = [
@@ -228,7 +282,14 @@ export class DiamondSquare implements BaseLayer<typeof parameters> {
     points[x][y] = this.averageOf(corners) + (rnd.random() * 2 - 1) * scale;
   }
 
-  private squareStep(points: Points, step: number, scale: number, x: number, y: number, rnd: SrandInstance) {
+  private squareStep(
+    points: Points,
+    step: number,
+    scale: number,
+    x: number,
+    y: number,
+    rnd: SrandInstance,
+  ) {
     const distance = Math.floor(step / 2);
 
     const corners = [

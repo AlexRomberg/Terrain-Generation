@@ -45,7 +45,9 @@ export class ExportService {
   async layers() {
     const rendered = this.renderer.rendered();
     if (!rendered?.complete) {
-      throw new Error('Render the full terrain first; only the final result is currently available');
+      throw new Error(
+        'Render the full terrain first; only the final result is currently available',
+      );
     }
     const abort = new AbortController();
     return Promise.all(
@@ -89,7 +91,12 @@ export class ExportService {
 }
 
 function slug(text: string) {
-  return text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'layer';
+  return (
+    text
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'layer'
+  );
 }
 
 function download(file: Blob, name: string) {

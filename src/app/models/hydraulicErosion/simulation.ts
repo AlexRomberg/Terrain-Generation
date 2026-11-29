@@ -58,7 +58,12 @@ export function createState(a: Float32Array, n: number): ErosionState {
   };
 }
 
-export function runSimulation(state: ErosionState, settings: SimulationSettings, cellSize: number, report: ProgressReporter) {
+export function runSimulation(
+  state: ErosionState,
+  settings: SimulationSettings,
+  cellSize: number,
+  report: ProgressReporter,
+) {
   const rainInterval = Math.max(1, Math.round(settings.rainInterval));
   for (let step = 0; step < settings.steps; step++) {
     if (step % rainInterval === 0) {
@@ -162,7 +167,10 @@ export function flowStep(state: ErosionState, settings: SimulationSettings) {
   }
 }
 
-export function applyStep(state: ErosionState, { capacity, evaporation, edges }: SimulationSettings) {
+export function applyStep(
+  state: ErosionState,
+  { capacity, evaporation, edges }: SimulationSettings,
+) {
   const { n, a, w, s, dA, dW, dS } = state;
   const keep = 1 - evaporation;
   for (let i = 0; i < a.length; i++) {
@@ -191,7 +199,11 @@ export function applyStep(state: ErosionState, { capacity, evaporation, edges }:
   }
 }
 
-export function thermalStep(state: ErosionState, { talusAngle, thermalRate }: SimulationSettings, cellSize: number) {
+export function thermalStep(
+  state: ErosionState,
+  { talusAngle, thermalRate }: SimulationSettings,
+  cellSize: number,
+) {
   const { n, a, dA } = state;
   const talus = Math.tan((talusAngle * Math.PI) / 180) * cellSize;
   const excess = new Float64Array(8);

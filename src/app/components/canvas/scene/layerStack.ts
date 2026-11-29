@@ -9,7 +9,11 @@ import { TerrainBlock } from './terrainBlock';
 const LAYER_OFFSET = 0.01;
 const LAYER_SPACING = 0.5;
 
-export interface StackLabel { id: string; label: string; focusable: boolean }
+export interface StackLabel {
+  id: string;
+  label: string;
+  focusable: boolean;
+}
 
 export interface LabelAnchor {
   height: number;

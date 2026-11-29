@@ -11,11 +11,24 @@ import { BaseLayer, FilterLayer, Layer } from './layerDefinition';
 
 const erosionFilter = new ErosionFilter();
 
-export const BASE_LAYERS: readonly BaseLayer[] = [new FractalNoise(), new Plane(), new PerlinNoise(), new DiamondSquare(), new RiverNetwork()];
-export const FILTER_LAYERS: readonly FilterLayer[] = [new FunctionFilter(), erosionFilter, new HydraulicErosion(), new ColorFilter()];
+export const BASE_LAYERS: readonly BaseLayer[] = [
+  new FractalNoise(),
+  new Plane(),
+  new PerlinNoise(),
+  new DiamondSquare(),
+  new RiverNetwork(),
+];
+export const FILTER_LAYERS: readonly FilterLayer[] = [
+  new FunctionFilter(),
+  erosionFilter,
+  new HydraulicErosion(),
+  new ColorFilter(),
+];
 export const DEFAULT_FILTER_LAYERS: readonly FilterLayer[] = [/*erosionFilter*/];
 
-const LAYERS = new Map<string, Layer>([...BASE_LAYERS, ...FILTER_LAYERS].map((layer) => [layer.type, layer]));
+const LAYERS = new Map<string, Layer>(
+  [...BASE_LAYERS, ...FILTER_LAYERS].map((layer) => [layer.type, layer]),
+);
 
 export function findLayer(type: string) {
   return LAYERS.get(type);

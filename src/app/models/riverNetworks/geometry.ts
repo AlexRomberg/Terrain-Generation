@@ -1,7 +1,5 @@
 import { Point } from '../common';
 
-
-
 export function signedArea(polygon: readonly Point[]) {
   let area = 0;
   for (let i = 0; i < polygon.length; i++) {
@@ -84,7 +82,13 @@ function distanceTo(mask: Uint8Array, size: number, target: number) {
   return distance;
 }
 
-function distanceTransform1d(f: Float64Array, d: Float64Array, v: Int32Array, z: Float64Array, n: number) {
+function distanceTransform1d(
+  f: Float64Array,
+  d: Float64Array,
+  v: Int32Array,
+  z: Float64Array,
+  n: number,
+) {
   v[0] = 0;
   z[0] = Number.NEGATIVE_INFINITY;
   z[1] = Number.POSITIVE_INFINITY;
@@ -114,7 +118,10 @@ export function distanceToSegment(p: Point, a: Point, b: Point) {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const lengthSquared = dx * dx + dy * dy;
-  const t = lengthSquared > 0 ? Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSquared)) : 0;
+  const t =
+    lengthSquared > 0
+      ? Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSquared))
+      : 0;
   return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 }
 
@@ -122,7 +129,12 @@ export function segmentDistance(a: Point, b: Point, c: Point, d: Point) {
   if (segmentsIntersect(a, b, c, d)) {
     return 0;
   }
-  return Math.min(distanceToSegment(a, c, d), distanceToSegment(b, c, d), distanceToSegment(c, a, b), distanceToSegment(d, a, b));
+  return Math.min(
+    distanceToSegment(a, c, d),
+    distanceToSegment(b, c, d),
+    distanceToSegment(c, a, b),
+    distanceToSegment(d, a, b),
+  );
 }
 
 function segmentsIntersect(a: Point, b: Point, c: Point, d: Point) {
@@ -141,7 +153,10 @@ export function closestPointOnSegment(p: Point, a: Point, b: Point): Point {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const lengthSquared = dx * dx + dy * dy;
-  const t = lengthSquared > 0 ? Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSquared)) : 0;
+  const t =
+    lengthSquared > 0
+      ? Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSquared))
+      : 0;
   return { x: a.x + t * dx, y: a.y + t * dy };
 }
 

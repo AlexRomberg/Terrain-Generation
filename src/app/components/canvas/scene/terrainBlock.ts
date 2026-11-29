@@ -127,9 +127,7 @@ export class TerrainBlock {
 
 function createSurface() {
   const surface = new THREE.Mesh(
-    new THREE.PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, SEGMENTS, SEGMENTS).rotateX(
-      -Math.PI / 2,
-    ),
+    new THREE.PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, SEGMENTS, SEGMENTS).rotateX(-Math.PI / 2),
     new THREE.MeshLambertMaterial({
       color: COLOR.STONE[200],
       vertexColors: true,

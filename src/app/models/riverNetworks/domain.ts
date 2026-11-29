@@ -53,8 +53,15 @@ function placeMouths(size: number, settings: DomainSettings, rnd: SrandInstance)
 
   for (let i = 0; i < count; i++) {
     const jitter = settings.mouthSpacing / 2 + rnd.random() * (slot - settings.mouthSpacing);
-    const mouth = pointOnBorder((offset + i * slot + jitter) % perimeter, edgeLength, size, settings.cornerMargin);
-    if (mouths.every((other) => (other.x - mouth.x) ** 2 + (other.y - mouth.y) ** 2 >= spacingSquared)) {
+    const mouth = pointOnBorder(
+      (offset + i * slot + jitter) % perimeter,
+      edgeLength,
+      size,
+      settings.cornerMargin,
+    );
+    if (
+      mouths.every((other) => (other.x - mouth.x) ** 2 + (other.y - mouth.y) ** 2 >= spacingSquared)
+    ) {
       mouths.push(mouth);
     }
   }
@@ -79,7 +86,11 @@ function pointOnBorder(position: number, edgeLength: number, size: number, margi
   }
 }
 
-function assignPriorities(mouths: Omit<RiverMouth, 'priority'>[], maxPriority: number, rnd: SrandInstance): RiverMouth[] {
+function assignPriorities(
+  mouths: Omit<RiverMouth, 'priority'>[],
+  maxPriority: number,
+  rnd: SrandInstance,
+): RiverMouth[] {
   const priorities = mouths.map((_, rank) =>
     Math.max(1, maxPriority - Math.floor((rank * maxPriority) / mouths.length)),
   );
@@ -89,7 +100,9 @@ function assignPriorities(mouths: Omit<RiverMouth, 'priority'>[], maxPriority: n
   }
 
   if (mouths.length >= 2) {
-    const order = priorities.map((_, i) => i).sort((a, b) => priorities[b] - priorities[a] || a - b);
+    const order = priorities
+      .map((_, i) => i)
+      .sort((a, b) => priorities[b] - priorities[a] || a - b);
     const largest = mouths[order[0]];
     let farthest = order[1];
     let farthestDistance = -1;

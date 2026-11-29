@@ -9,7 +9,13 @@ import {
 } from '../layerDefinition';
 import { LayerImage, layerImage } from '../layerImage';
 import { downsample, upsampleBilinear } from '../hydraulicErosion/resample';
-import { createState, EdgeMode, RainMode, runSimulation, settle } from '../hydraulicErosion/simulation';
+import {
+  createState,
+  EdgeMode,
+  RainMode,
+  runSimulation,
+  settle,
+} from '../hydraulicErosion/simulation';
 import { ELEVATION_TO_MAP_HEIGHT } from '../terrain';
 
 type Resolution = '257' | '513' | '1025' | '2049';
@@ -58,7 +64,8 @@ export class HydraulicErosion implements FilterLayer<typeof parameters> {
     const { size } = source;
     const { water, sediment, delta, result } = this.erode(source, settings, report);
     const n = Math.round(Math.sqrt(water.length));
-    const toElevation = (field: Float32Array) => field.map((value) => value / ELEVATION_TO_MAP_HEIGHT);
+    const toElevation = (field: Float32Array) =>
+      field.map((value) => value / ELEVATION_TO_MAP_HEIGHT);
 
     return [
       layerImage('Water', size, toElevation(upsampleBilinear(water, n, size))),
@@ -80,10 +87,19 @@ export class HydraulicErosion implements FilterLayer<typeof parameters> {
     const sediment = state.s.slice();
     settle(state);
 
-    const delta = upsampleBilinear(state.a.map((value, i) => value - initial[i]), n, size);
+    const delta = upsampleBilinear(
+      state.a.map((value, i) => value - initial[i]),
+      n,
+      size,
+    );
     const eroded = elevation.map((value, i) => value + delta[i] / ELEVATION_TO_MAP_HEIGHT);
     report(1);
 
-    return { water, sediment, delta, result: layerImage('Hydraulic Erosion', size, eroded, source.color) };
+    return {
+      water,
+      sediment,
+      delta,
+      result: layerImage('Hydraulic Erosion', size, eroded, source.color),
+    };
   }
 }

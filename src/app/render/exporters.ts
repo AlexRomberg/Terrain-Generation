@@ -54,11 +54,18 @@ function buildMesh(image: LayerImage, withColor: boolean): TerrainMesh {
       const vertex = j * resolution + i;
       const source = sourceIndex(i, j);
       positions.set(
-        [coordinate(i), BASE_THICKNESS + elevation[source] * ELEVATION_SCALE * MODEL_SCALE, coordinate(j)],
+        [
+          coordinate(i),
+          BASE_THICKNESS + elevation[source] * ELEVATION_SCALE * MODEL_SCALE,
+          coordinate(j),
+        ],
         vertex * 3,
       );
       if (colors && color) {
-        colors.set([color[source * 3] / 255, color[source * 3 + 1] / 255, color[source * 3 + 2] / 255], vertex * 3);
+        colors.set(
+          [color[source * 3] / 255, color[source * 3 + 1] / 255, color[source * 3 + 2] / 255],
+          vertex * 3,
+        );
       }
     }
   }
@@ -117,7 +124,12 @@ function perimeterOf(resolution: number) {
   return perimeter;
 }
 
-function normalOf(positions: Float32Array, a: number, b: number, c: number): [number, number, number] {
+function normalOf(
+  positions: Float32Array,
+  a: number,
+  b: number,
+  c: number,
+): [number, number, number] {
   const ux = positions[b * 3] - positions[a * 3];
   const uy = positions[b * 3 + 1] - positions[a * 3 + 1];
   const uz = positions[b * 3 + 2] - positions[a * 3 + 2];

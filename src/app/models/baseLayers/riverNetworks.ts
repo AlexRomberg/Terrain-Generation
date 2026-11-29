@@ -1,12 +1,23 @@
 import { Vector2 } from 'three';
 import { drawLine, drawPixel, drawRegions, drawVector } from '../drawing';
-import { BaseLayer, numberParam, ParameterValues, ProgressReporter, RenderContext, scaleReport } from '../layerDefinition';
+import {
+  BaseLayer,
+  numberParam,
+  ParameterValues,
+  ProgressReporter,
+  RenderContext,
+  scaleReport,
+} from '../layerDefinition';
 import { layerImage } from '../layerImage';
 import { Classification, classifyRivers, RosgenType } from '../riverNetworks/classifications';
 import { createDomain, Domain } from '../riverNetworks/domain';
 import { growRiverNetwork, RiverNode } from '../riverNetworks/graph';
 import { computeHydrology, CrestEdgeKind, Hydrology } from '../riverNetworks/hydrology';
-import { createTerrainPrimitives, evaluateTerrain, TerrainPrimitive } from '../riverNetworks/primitives';
+import {
+  createTerrainPrimitives,
+  evaluateTerrain,
+  TerrainPrimitive,
+} from '../riverNetworks/primitives';
 import { buildRiverPaths, RiverPath } from '../riverNetworks/riverPaths';
 import {
   createRiverSlopeMap,
@@ -115,10 +126,25 @@ export class RiverNetwork implements BaseLayer<typeof parameters> {
   }
 
   renderLayers(params: RiverNetworkParams, { seed, report }: RenderContext) {
-    const { domain, nodes, riverSlope, hydrology, classification, paths, primitives } = this.build(params, seed, report);
-    const { height, terrain, riverWeight } = this.evaluate(paths, primitives, params, seed, true, report);
+    const { domain, nodes, riverSlope, hydrology, classification, paths, primitives } = this.build(
+      params,
+      seed,
+      report,
+    );
+    const { height, terrain, riverWeight } = this.evaluate(
+      paths,
+      primitives,
+      params,
+      seed,
+      true,
+      report,
+    );
     const result = layerImage('River Network Result', SIZE, this.toElevation(height, params));
-    const terrainOnly = layerImage('Terrain Primitives Only', SIZE, this.toElevation(terrain!, params));
+    const terrainOnly = layerImage(
+      'Terrain Primitives Only',
+      SIZE,
+      this.toElevation(terrain!, params),
+    );
     return [
       this.drawDomain(domain, result.elevation, params),
       this.drawGraph(domain, nodes, riverSlope, result.elevation, params),
@@ -158,10 +184,16 @@ export class RiverNetwork implements BaseLayer<typeof parameters> {
     report(GROWTH_PROGRESS_SHARE);
     const hydrology = computeHydrology(domain, nodes, {
       metersPerPixel: this.metersPerPixel(params),
-      terrainSlope: createTerrainSlopeMap(SIZE, params.terrainSlope, seed + TERRAIN_SLOPE_SEED_OFFSET),
+      terrainSlope: createTerrainSlopeMap(
+        SIZE,
+        params.terrainSlope,
+        seed + TERRAIN_SLOPE_SEED_OFFSET,
+      ),
     });
     report(HYDROLOGY_PROGRESS_SHARE);
-    const classification = classifyRivers(nodes, hydrology, { edgeLengthMeters: params.edgeLength * 1000 });
+    const classification = classifyRivers(nodes, hydrology, {
+      edgeLengthMeters: params.edgeLength * 1000,
+    });
     report(CLASSIFICATION_PROGRESS_SHARE);
     const paths = buildRiverPaths(
       nodes,
@@ -227,7 +259,12 @@ export class RiverNetwork implements BaseLayer<typeof parameters> {
   }
 
   private drawCarveWeight(riverWeight: Float32Array, elevation: Float32Array) {
-    const image = layerImage('River Carve Weight', SIZE, elevation, new Uint8ClampedArray(SIZE * SIZE * 3));
+    const image = layerImage(
+      'River Carve Weight',
+      SIZE,
+      elevation,
+      new Uint8ClampedArray(SIZE * SIZE * 3),
+    );
     const color = image.color!;
     for (let i = 0; i < riverWeight.length; i++) {
       const weight = riverWeight[i];
@@ -240,7 +277,12 @@ export class RiverNetwork implements BaseLayer<typeof parameters> {
 
   private drawDomain(domain: Domain, elevation: Float32Array, params: RiverNetworkParams) {
     const { size, coastDistance, mouths } = domain;
-    const image = layerImage('Domain and Mouths', size, elevation, new Uint8ClampedArray(size * size * 3));
+    const image = layerImage(
+      'Domain and Mouths',
+      size,
+      elevation,
+      new Uint8ClampedArray(size * size * 3),
+    );
     const color = image.color!;
 
     let maxDistance = 1;
@@ -258,7 +300,10 @@ export class RiverNetwork implements BaseLayer<typeof parameters> {
     const arrowLength = this.kmToPixels(params.edgeLength, params);
     for (const mouth of mouths) {
       const arrow = new Vector2(mouth.inward.x * arrowLength, mouth.inward.y * arrowLength);
-      drawVector(image, arrow, mouth.x, mouth.y, { color: MOUTH_COLOR, strokeWidth: INWARD_ARROW_WIDTH });
+      drawVector(image, arrow, mouth.x, mouth.y, {
+        color: MOUTH_COLOR,
+        strokeWidth: INWARD_ARROW_WIDTH,
+      });
       drawPixel(image, mouth.x, mouth.y, {
         color: MOUTH_COLOR,
         strokeWidth: MOUTH_BASE_WIDTH + MOUTH_WIDTH_PER_PRIORITY * mouth.priority,
@@ -276,7 +321,12 @@ export class RiverNetwork implements BaseLayer<typeof parameters> {
     params: RiverNetworkParams,
   ) {
     const { size } = domain;
-    const image = layerImage('River Graph (Strahler)', size, elevation, new Uint8ClampedArray(size * size * 3));
+    const image = layerImage(
+      'River Graph (Strahler)',
+      size,
+      elevation,
+      new Uint8ClampedArray(size * size * 3),
+    );
     const color = image.color!;
     const lowest = RIVER_SLOPE_MIN * params.riverSlope;
     const range = (RIVER_SLOPE_MAX - RIVER_SLOPE_MIN) * params.riverSlope;
@@ -284,37 +334,75 @@ export class RiverNetwork implements BaseLayer<typeof parameters> {
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
         const steepness = (riverSlope(x, y) - lowest) / range;
-        color.fill(FLAT_GRAY - (FLAT_GRAY - STEEP_GRAY) * steepness, (x + y * size) * 3, (x + y * size) * 3 + 3);
+        color.fill(
+          FLAT_GRAY - (FLAT_GRAY - STEEP_GRAY) * steepness,
+          (x + y * size) * 3,
+          (x + y * size) * 3 + 3,
+        );
       }
     }
 
-    this.drawRivers(image, nodes, (node) => this.treeColor(node.tree), (node) => EDGE_BASE_WIDTH + EDGE_WIDTH_PER_ORDER * node.strahler);
+    this.drawRivers(
+      image,
+      nodes,
+      (node) => this.treeColor(node.tree),
+      (node) => EDGE_BASE_WIDTH + EDGE_WIDTH_PER_ORDER * node.strahler,
+    );
     return image;
   }
 
-  private drawWatersheds(domain: Domain, nodes: RiverNode[], hydrology: Hydrology, elevation: Float32Array) {
+  private drawWatersheds(
+    domain: Domain,
+    nodes: RiverNode[],
+    hydrology: Hydrology,
+    elevation: Float32Array,
+  ) {
     const { size } = domain;
     const image = layerImage('Watersheds', size, elevation, new Uint8ClampedArray(size * size * 3));
 
     drawRegions(image, hydrology.voronoi.lookup, nodes.length, (cell) => {
-      const shade = 1 + CELL_SHADE_VARIATION * ((cell % CELL_SHADE_STEPS) / (CELL_SHADE_STEPS - 1) - 0.5);
+      const shade =
+        1 + CELL_SHADE_VARIATION * ((cell % CELL_SHADE_STEPS) / (CELL_SHADE_STEPS - 1) - 0.5);
       return this.treeColor(nodes[cell].tree).map(
         (channel) => (channel + (255 - channel) * WATERSHED_TINT) * shade,
       ) as RGB;
     });
     this.drawCrestEdges(image, hydrology, ['ridge'], () => RIDGE_COLOR, RIDGE_WIDTH);
-    this.drawRivers(image, nodes, (node) => this.treeColor(node.tree), (node) => EDGE_BASE_WIDTH + EDGE_WIDTH_PER_ORDER * node.strahler);
+    this.drawRivers(
+      image,
+      nodes,
+      (node) => this.treeColor(node.tree),
+      (node) => EDGE_BASE_WIDTH + EDGE_WIDTH_PER_ORDER * node.strahler,
+    );
     return image;
   }
 
-  private drawCrests(domain: Domain, nodes: RiverNode[], hydrology: Hydrology, elevation: Float32Array) {
+  private drawCrests(
+    domain: Domain,
+    nodes: RiverNode[],
+    hydrology: Hydrology,
+    elevation: Float32Array,
+  ) {
     const { size } = domain;
-    const image = layerImage('Crest Elevation', size, elevation, new Uint8ClampedArray(size * size * 3).fill(CREST_BACKGROUND));
+    const image = layerImage(
+      'Crest Elevation',
+      size,
+      elevation,
+      new Uint8ClampedArray(size * size * 3).fill(CREST_BACKGROUND),
+    );
     const { vertices } = hydrology;
-    const highest = this.largest(vertices.map((vertex) => vertex.z), 1);
+    const highest = this.largest(
+      vertices.map((vertex) => vertex.z),
+      1,
+    );
 
     this.drawCrestEdges(image, hydrology, ['border'], () => BORDER_EDGE_COLOR, RIDGE_WIDTH);
-    this.drawRivers(image, nodes, () => CREST_RIVER_COLOR, () => CREST_RIVER_WIDTH);
+    this.drawRivers(
+      image,
+      nodes,
+      () => CREST_RIVER_COLOR,
+      () => CREST_RIVER_WIDTH,
+    );
     this.drawCrestEdges(
       image,
       hydrology,
@@ -323,18 +411,34 @@ export class RiverNetwork implements BaseLayer<typeof parameters> {
       CREST_EDGE_WIDTH,
     );
     for (const vertex of vertices) {
-      drawPixel(image, vertex.x, vertex.y, { color: this.elevationColor(vertex.z / highest), strokeWidth: CREST_VERTEX_WIDTH });
+      drawPixel(image, vertex.x, vertex.y, {
+        color: this.elevationColor(vertex.z / highest),
+        strokeWidth: CREST_VERTEX_WIDTH,
+      });
     }
     return image;
   }
 
-  private drawRosgenTypes(domain: Domain, nodes: RiverNode[], classification: Classification, elevation: Float32Array) {
+  private drawRosgenTypes(
+    domain: Domain,
+    nodes: RiverNode[],
+    classification: Classification,
+    elevation: Float32Array,
+  ) {
     const { size } = domain;
-    const image = layerImage('Rosgen Types and Flow', size, elevation, new Uint8ClampedArray(size * size * 3).fill(TYPE_BACKGROUND));
+    const image = layerImage(
+      'Rosgen Types and Flow',
+      size,
+      elevation,
+      new Uint8ClampedArray(size * size * 3).fill(TYPE_BACKGROUND),
+    );
     const widest = this.largest(classification.width, 0);
-    const strokeOf = (node: RiverNode) => TYPE_MIN_WIDTH + (TYPE_WIDTH_RANGE * classification.width[node.id]) / widest;
+    const strokeOf = (node: RiverNode) =>
+      TYPE_MIN_WIDTH + (TYPE_WIDTH_RANGE * classification.width[node.id]) / widest;
 
-    const upstreamNodes = nodes.filter((node) => node.parent >= 0).sort((a, b) => strokeOf(a) - strokeOf(b));
+    const upstreamNodes = nodes
+      .filter((node) => node.parent >= 0)
+      .sort((a, b) => strokeOf(a) - strokeOf(b));
     for (const node of upstreamNodes) {
       const parent = nodes[node.parent];
       drawLine(image, parent.x, parent.y, node.x, node.y, {
@@ -351,14 +455,30 @@ export class RiverNetwork implements BaseLayer<typeof parameters> {
     return image;
   }
 
-  private drawPaths(domain: Domain, hydrology: Hydrology, paths: RiverPath[], elevation: Float32Array) {
+  private drawPaths(
+    domain: Domain,
+    hydrology: Hydrology,
+    paths: RiverPath[],
+    elevation: Float32Array,
+  ) {
     const { size } = domain;
-    const image = layerImage('River Paths', size, elevation, new Uint8ClampedArray(size * size * 3).fill(TYPE_BACKGROUND));
-    const widest = this.largest(paths.map((path) => path.width), 0);
+    const image = layerImage(
+      'River Paths',
+      size,
+      elevation,
+      new Uint8ClampedArray(size * size * 3).fill(TYPE_BACKGROUND),
+    );
+    const widest = this.largest(
+      paths.map((path) => path.width),
+      0,
+    );
 
     this.drawCrestEdges(image, hydrology, ['ridge'], () => PATH_RIDGE_COLOR, RIDGE_WIDTH);
     for (const path of [...paths].sort((a, b) => a.width - b.width)) {
-      const style = { color: ROSGEN_COLORS[path.type], strokeWidth: TYPE_MIN_WIDTH + (TYPE_WIDTH_RANGE * path.width) / widest };
+      const style = {
+        color: ROSGEN_COLORS[path.type],
+        strokeWidth: TYPE_MIN_WIDTH + (TYPE_WIDTH_RANGE * path.width) / widest,
+      };
       for (let i = 1; i < path.points.length; i++) {
         const [a, b] = [path.points[i - 1], path.points[i]];
         drawLine(image, a.x, a.y, b.x, b.y, style);
@@ -375,14 +495,25 @@ export class RiverNetwork implements BaseLayer<typeof parameters> {
     elevation: Float32Array,
   ) {
     const { size } = domain;
-    const image = layerImage('Terrain Primitives', size, elevation, new Uint8ClampedArray(size * size * 3).fill(TYPE_BACKGROUND));
-    const highest = this.largest(hydrology.vertices.map((vertex) => vertex.z), 1);
+    const image = layerImage(
+      'Terrain Primitives',
+      size,
+      elevation,
+      new Uint8ClampedArray(size * size * 3).fill(TYPE_BACKGROUND),
+    );
+    const highest = this.largest(
+      hydrology.vertices.map((vertex) => vertex.z),
+      1,
+    );
 
     this.drawCrestEdges(image, hydrology, ['ridge'], () => PATH_RIDGE_COLOR, RIDGE_WIDTH);
     for (const path of paths) {
       for (let i = 1; i < path.points.length; i++) {
         const [a, b] = [path.points[i - 1], path.points[i]];
-        drawLine(image, a.x, a.y, b.x, b.y, { color: PRIMITIVE_RIVER_COLOR, strokeWidth: CREST_RIVER_WIDTH });
+        drawLine(image, a.x, a.y, b.x, b.y, {
+          color: PRIMITIVE_RIVER_COLOR,
+          strokeWidth: CREST_RIVER_WIDTH,
+        });
       }
     }
     for (const primitive of primitives) {
@@ -408,7 +539,10 @@ export class RiverNetwork implements BaseLayer<typeof parameters> {
         }
         const from = hydrology.vertices[edge.from];
         const to = hydrology.vertices[edge.to];
-        drawLine(image, from.x, from.y, to.x, to.y, { color: colorOf(edge.from, edge.to), strokeWidth });
+        drawLine(image, from.x, from.y, to.x, to.y, {
+          color: colorOf(edge.from, edge.to),
+          strokeWidth,
+        });
       }
     }
   }
@@ -419,10 +553,15 @@ export class RiverNetwork implements BaseLayer<typeof parameters> {
     colorOf: (node: RiverNode) => RGB,
     widthOf: (node: RiverNode) => number,
   ) {
-    const upstreamNodes = nodes.filter((node) => node.parent >= 0).sort((a, b) => a.strahler - b.strahler);
+    const upstreamNodes = nodes
+      .filter((node) => node.parent >= 0)
+      .sort((a, b) => a.strahler - b.strahler);
     for (const node of upstreamNodes) {
       const parent = nodes[node.parent];
-      drawLine(image, parent.x, parent.y, node.x, node.y, { color: colorOf(node), strokeWidth: widthOf(node) });
+      drawLine(image, parent.x, parent.y, node.x, node.y, {
+        color: colorOf(node),
+        strokeWidth: widthOf(node),
+      });
     }
     for (const mouth of nodes.filter((node) => node.parent < 0)) {
       drawPixel(image, mouth.x, mouth.y, {

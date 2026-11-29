@@ -5,7 +5,13 @@ import { buffersOf, LayerImage, zeroElevation } from '../models/layerImage';
 import { findLayer } from '../models/layerRegistry';
 import { StepSpec } from '../models/pipelineConfig';
 import { ExportFormat, exportTerrain } from './exporters';
-import { RenderRequest, RenderRequestKind, RenderResponse, RenderResponseKind, StepJob } from './renderProtocol';
+import {
+  RenderRequest,
+  RenderRequestKind,
+  RenderResponse,
+  RenderResponseKind,
+  StepJob,
+} from './renderProtocol';
 
 const PROGRESS_INTERVAL_MS = 50;
 
@@ -33,7 +39,11 @@ async function runExport(image: LayerImage, format: ExportFormat) {
     post({ kind: RenderResponseKind.Export, file });
     return true;
   } catch (error) {
-    post({ kind: RenderResponseKind.Error, index: 0, message: error instanceof Error ? error.message : String(error) });
+    post({
+      kind: RenderResponseKind.Error,
+      index: 0,
+      message: error instanceof Error ? error.message : String(error),
+    });
     return false;
   }
 }
@@ -73,7 +83,11 @@ function renderStep(spec: StepSpec, source: LayerImage | undefined, report: Prog
   return definition.render(requireSource(source), spec.params, context);
 }
 
-function renderStepLayers(spec: StepSpec, source: LayerImage | undefined, report: ProgressReporter) {
+function renderStepLayers(
+  spec: StepSpec,
+  source: LayerImage | undefined,
+  report: ProgressReporter,
+) {
   const definition = getDefinitionOf(spec);
   const context: RenderContext = { seed: spec.seed, report };
   report(0);
@@ -102,7 +116,11 @@ function attempt<T>(index: number, run: () => T): T | undefined {
   try {
     return run();
   } catch (error) {
-    post({ kind: RenderResponseKind.Error, index, message: error instanceof Error ? error.message : String(error) });
+    post({
+      kind: RenderResponseKind.Error,
+      index,
+      message: error instanceof Error ? error.message : String(error),
+    });
     return undefined;
   }
 }

@@ -34,7 +34,9 @@ export function pipelineSteps(config: PipelineConfig): StepSpec[] {
   config.filters.forEach((filter, index) => {
     const definition = findFilterLayer(filter.type);
     if (definition && filter.enabled) {
-      steps.push(createStep(`filter:${filter.id ?? index}`, definition, filter.params, config.seed, lineage));
+      steps.push(
+        createStep(`filter:${filter.id ?? index}`, definition, filter.params, config.seed, lineage),
+      );
     }
   });
 
@@ -57,5 +59,12 @@ function createStep(
     .sort()
     .map((key) => [key, params[key]]);
   lineage.push([definition.type, seed, sortedParams]);
-  return { id, key: JSON.stringify(lineage), name: definition.name, type: definition.type, params, seed };
+  return {
+    id,
+    key: JSON.stringify(lineage),
+    name: definition.name,
+    type: definition.type,
+    params,
+    seed,
+  };
 }

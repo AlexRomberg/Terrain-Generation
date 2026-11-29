@@ -12,7 +12,14 @@ const MENU_POSITIONS: ConnectedPosition[] = [
 
 @Component({
   selector: 'app-export-menu',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, LucideDownload, LucideLoaderCircle, LucideTriangleAlert],
+  imports: [
+    CdkMenu,
+    CdkMenuItem,
+    CdkMenuTrigger,
+    LucideDownload,
+    LucideLoaderCircle,
+    LucideTriangleAlert,
+  ],
   templateUrl: './export-menu.component.html',
 })
 export class ExportMenu {

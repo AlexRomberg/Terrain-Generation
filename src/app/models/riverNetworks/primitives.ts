@@ -65,8 +65,15 @@ export function createTerrainPrimitives(
     const ridges: Segment[] = cell.edges
       .filter((edge) => edge.kind === 'ridge')
       .map((edge) => ({ a: hydrology.vertices[edge.from], b: hydrology.vertices[edge.to] }));
-    const crests = ridges.length > 0 ? ridges : cell.vertices.map((index) => ({ a: hydrology.vertices[index], b: hydrology.vertices[index] }));
-    const rivers = riversByCell[node.id].length > 0 ? riversByCell[node.id] : [{ a: node, b: node }];
+    const crests =
+      ridges.length > 0
+        ? ridges
+        : cell.vertices.map((index) => ({
+            a: hydrology.vertices[index],
+            b: hydrology.vertices[index],
+          }));
+    const rivers =
+      riversByCell[node.id].length > 0 ? riversByCell[node.id] : [{ a: node, b: node }];
 
     for (const center of sampleCell(node.id, hydrology, settings, rnd)) {
       const river = nearestOnSegments(center.point, rivers);
@@ -125,7 +132,12 @@ function ensureCoverage(primitives: TerrainPrimitive[], size: number) {
   }
 }
 
-function sampleCell(cell: number, hydrology: Hydrology, settings: PrimitiveSettings, rnd: SrandInstance) {
+function sampleCell(
+  cell: number,
+  hydrology: Hydrology,
+  settings: PrimitiveSettings,
+  rnd: SrandInstance,
+) {
   const { lookup } = hydrology.voronoi;
   const { size, primitivesPerCell: count } = settings;
   const polygon = hydrology.cells[cell].vertices.map((index) => hydrology.vertices[index]);
@@ -142,12 +154,23 @@ function sampleCell(cell: number, hydrology: Hydrology, settings: PrimitiveSetti
   const maxY = Math.min(size - 1, Math.max(...polygon.map((p) => p.y)));
 
   const accepted: Point[] = [];
-  for (let attempt = 0; attempt < count * ATTEMPTS_PER_PRIMITIVE && accepted.length < count; attempt++) {
-    const point = { x: minX + rnd.random() * (maxX - minX), y: minY + rnd.random() * (maxY - minY) };
+  for (
+    let attempt = 0;
+    attempt < count * ATTEMPTS_PER_PRIMITIVE && accepted.length < count;
+    attempt++
+  ) {
+    const point = {
+      x: minX + rnd.random() * (maxX - minX),
+      y: minY + rnd.random() * (maxY - minY),
+    };
     if (lookup[Math.round(point.x) + Math.round(point.y) * size] !== cell) {
       continue;
     }
-    if (accepted.every((other) => (other.x - point.x) ** 2 + (other.y - point.y) ** 2 >= spacing * spacing)) {
+    if (
+      accepted.every(
+        (other) => (other.x - point.x) ** 2 + (other.y - point.y) ** 2 >= spacing * spacing,
+      )
+    ) {
       accepted.push(point);
     }
   }
@@ -199,7 +222,10 @@ export function evaluateTerrain(
 ): TerrainEvaluation {
   const { size, metersPerPixel } = settings;
   const radii = primitives.map((primitive) => primitive.radius).sort((a, b) => a - b);
-  const bucketSize = Math.max(MIN_BUCKET_PIXELS, radii[Math.floor(radii.length / 2)] ?? MIN_BUCKET_PIXELS);
+  const bucketSize = Math.max(
+    MIN_BUCKET_PIXELS,
+    radii[Math.floor(radii.length / 2)] ?? MIN_BUCKET_PIXELS,
+  );
 
   const terrainX = Float64Array.from(primitives, (primitive) => primitive.x);
   const terrainY = Float64Array.from(primitives, (primitive) => primitive.y);
@@ -212,13 +238,23 @@ export function evaluateTerrain(
     path.points.slice(1).map((b, i) => {
       const a = path.points[i];
       const halfWidth = path.width / 2 / metersPerPixel;
-      return { a, b, halfWidth, depth: path.depth, profile: ROSGEN_CLASSES[path.type].profile, radius: Math.max(MIN_CARVE_RADIUS_PIXELS, CARVE_RADIUS_PER_HALF_WIDTH * halfWidth) };
+      return {
+        a,
+        b,
+        halfWidth,
+        depth: path.depth,
+        profile: ROSGEN_CLASSES[path.type].profile,
+        radius: Math.max(MIN_CARVE_RADIUS_PIXELS, CARVE_RADIUS_PER_HALF_WIDTH * halfWidth),
+      };
     }),
   );
   const riverGrid = buildDiskGrid(
     Float64Array.from(segments, ({ a, b }) => (a.x + b.x) / 2),
     Float64Array.from(segments, ({ a, b }) => (a.y + b.y) / 2),
-    Float64Array.from(segments, ({ a, b, radius }) => Math.hypot(b.x - a.x, b.y - a.y) / 2 + radius),
+    Float64Array.from(
+      segments,
+      ({ a, b, radius }) => Math.hypot(b.x - a.x, b.y - a.y) / 2 + radius,
+    ),
     size,
     bucketSize,
   );
@@ -234,7 +270,9 @@ export function evaluateTerrain(
     }
     const bucketY = Math.min(terrainGrid.bucketsPerSide - 1, Math.floor(y / bucketSize));
     for (let x = 0; x < size; x++) {
-      const bucket = Math.min(terrainGrid.bucketsPerSide - 1, Math.floor(x / bucketSize)) + bucketY * terrainGrid.bucketsPerSide;
+      const bucket =
+        Math.min(terrainGrid.bucketsPerSide - 1, Math.floor(x / bucketSize)) +
+        bucketY * terrainGrid.bucketsPerSide;
 
       let weightSum = 0;
       let heightSum = 0;
@@ -252,7 +290,8 @@ export function evaluateTerrain(
         heightSum += weight * terrainZ[i];
         amplitudeSum += weight * terrainAmplitude[i];
       }
-      const terrainHeight = weightSum > 0 ? (heightSum + amplitudeSum * noise(x, y)) / weightSum : 0;
+      const terrainHeight =
+        weightSum > 0 ? (heightSum + amplitudeSum * noise(x, y)) / weightSum : 0;
 
       let riverWeightSum = 0;
       let riverHeightSum = 0;
@@ -263,7 +302,10 @@ export function evaluateTerrain(
         const sx = b.x - a.x;
         const sy = b.y - a.y;
         const lengthSquared = sx * sx + sy * sy;
-        const t = lengthSquared > 0 ? Math.min(1, Math.max(0, ((x - a.x) * sx + (y - a.y) * sy) / lengthSquared)) : 0;
+        const t =
+          lengthSquared > 0
+            ? Math.min(1, Math.max(0, ((x - a.x) * sx + (y - a.y) * sy) / lengthSquared))
+            : 0;
         const px = x - (a.x + t * sx);
         const py = y - (a.y + t * sy);
         const ratio = (px * px + py * py) / (segment.radius * segment.radius);
@@ -273,7 +315,8 @@ export function evaluateTerrain(
         const weight = (1 - ratio) * (1 - ratio);
         const length = Math.sqrt(lengthSquared) || 1;
         const across = (sx * py - sy * px) / length / Math.max(segment.halfWidth, Number.EPSILON);
-        const bed = Math.abs(across) < 1 ? segment.depth * profileDepth(segment.profile, across) : 0;
+        const bed =
+          Math.abs(across) < 1 ? segment.depth * profileDepth(segment.profile, across) : 0;
         riverWeightSum += weight;
         riverHeightSum += weight * (a.z + (b.z - a.z) * t - bed);
         riverWeightMax = Math.max(riverWeightMax, weight);
@@ -293,9 +336,16 @@ export function evaluateTerrain(
   return { height, terrain, riverWeight };
 }
 
-function buildDiskGrid(xs: Float64Array, ys: Float64Array, reach: Float64Array, size: number, bucketSize: number): DiskGrid {
+function buildDiskGrid(
+  xs: Float64Array,
+  ys: Float64Array,
+  reach: Float64Array,
+  size: number,
+  bucketSize: number,
+): DiskGrid {
   const bucketsPerSide = Math.max(1, Math.ceil(size / bucketSize));
-  const bucketOf = (coordinate: number) => Math.min(bucketsPerSide - 1, Math.max(0, Math.floor(coordinate / bucketSize)));
+  const bucketOf = (coordinate: number) =>
+    Math.min(bucketsPerSide - 1, Math.max(0, Math.floor(coordinate / bucketSize)));
   const visit = (i: number, action: (bucket: number) => void) => {
     const fromX = bucketOf(xs[i] - reach[i]);
     const toX = bucketOf(xs[i] + reach[i]);

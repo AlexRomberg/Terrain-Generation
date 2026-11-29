@@ -1,6 +1,12 @@
 import Srand from 'seeded-rand';
 import { Vector2 } from 'three';
-import { BaseLayer, numberParam, ParameterValues, ProgressReporter, RenderContext } from '../layerDefinition';
+import {
+  BaseLayer,
+  numberParam,
+  ParameterValues,
+  ProgressReporter,
+  RenderContext,
+} from '../layerDefinition';
 import { LayerImage, layerImage } from '../layerImage';
 import { SIZE, UNIT_TO_ELEVATION } from '../terrain';
 
@@ -73,7 +79,13 @@ export class PerlinNoise implements BaseLayer<typeof parameters> {
     return layerImage(`Octave ${octave + 1}`, SIZE, data);
   }
 
-  private perlin(x: number, y: number, vectors: Vector2[], frequency: number, amplitude: number): number {
+  private perlin(
+    x: number,
+    y: number,
+    vectors: Vector2[],
+    frequency: number,
+    amplitude: number,
+  ): number {
     const cellSize = SIZE / frequency;
 
     const cx = Math.floor(x / cellSize);

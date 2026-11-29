@@ -1,13 +1,27 @@
 import { Component, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { LucideLoaderCircle, LucidePencil, LucidePlus, LucideTrash, LucideX } from '@lucide/angular';
+import {
+  LucideLoaderCircle,
+  LucidePencil,
+  LucidePlus,
+  LucideTrash,
+  LucideX,
+} from '@lucide/angular';
 import { Autofocus } from '../../directives/autofocus.directive';
 import { LibraryEntry } from '../../services/library-store';
 import { LibraryService, ThumbnailCapture } from '../../services/library.service';
 
 @Component({
   selector: 'app-library-strip',
-  imports: [FormsModule, Autofocus, LucideLoaderCircle, LucidePencil, LucidePlus, LucideTrash, LucideX],
+  imports: [
+    FormsModule,
+    Autofocus,
+    LucideLoaderCircle,
+    LucidePencil,
+    LucidePlus,
+    LucideTrash,
+    LucideX,
+  ],
   templateUrl: './library-strip.component.html',
   styleUrl: './library-strip.component.css',
   host: {

@@ -1,7 +1,12 @@
 import { Service, signal, WritableSignal } from '@angular/core';
 import { BaseLayer, FilterLayer } from '../models/layerDefinition';
 import { EditableLayer } from '../models/layerParameter';
-import { BASE_LAYERS, DEFAULT_FILTER_LAYERS, FILTER_LAYERS, findFilterLayer } from '../models/layerRegistry';
+import {
+  BASE_LAYERS,
+  DEFAULT_FILTER_LAYERS,
+  FILTER_LAYERS,
+  findFilterLayer,
+} from '../models/layerRegistry';
 import { PipelineConfig } from '../models/pipelineConfig';
 
 export interface FilterLayerState {
@@ -68,7 +73,9 @@ export class LayerState {
   }
 
   restore(config: PipelineConfig) {
-    const base = this.availableBaseLayers.find((layer) => layer.definition.type === config.base.type);
+    const base = this.availableBaseLayers.find(
+      (layer) => layer.definition.type === config.base.type,
+    );
     if (base) {
       base.apply(config.base.params);
       this.selectedBaseLayer.set(base);

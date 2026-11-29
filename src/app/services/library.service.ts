@@ -49,7 +49,10 @@ export class LibraryService {
     this.message.set(undefined);
 
     try {
-      if ((this.renderer.isDirty() || !this.renderer.rendered()) && !(await this.renderer.render())) {
+      if (
+        (this.renderer.isDirty() || !this.renderer.rendered()) &&
+        !(await this.renderer.render())
+      ) {
         return;
       }
       const rendered = this.renderer.rendered()!;
@@ -75,7 +78,9 @@ export class LibraryService {
     const renamed = { ...entry, name };
     try {
       await this.store.save(renamed);
-      this.entries.update((entries) => entries.map((existing) => (existing.id === entry.id ? renamed : existing)));
+      this.entries.update((entries) =>
+        entries.map((existing) => (existing.id === entry.id ? renamed : existing)),
+      );
     } catch (error) {
       this.message.set(`Renaming failed: ${describe(error)}`);
     }
@@ -99,7 +104,9 @@ export class LibraryService {
       await this.store.save(entry, result);
     } catch (error) {
       await this.store.save(entry);
-      this.message.set(`The result could not be stored (${describe(error)}), saved the parameters only.`);
+      this.message.set(
+        `The result could not be stored (${describe(error)}), saved the parameters only.`,
+      );
     }
   }
 

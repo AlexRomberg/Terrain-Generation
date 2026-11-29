@@ -33,13 +33,20 @@ export async function encodePng({ width, height, bitDepth, writeRow }: PngImage)
 
   const compressed = await deflate(raw);
   return new Blob(
-    [new Uint8Array(SIGNATURE), chunk('IHDR', header), chunk('IDAT', compressed), chunk('IEND', new Uint8Array())],
+    [
+      new Uint8Array(SIGNATURE),
+      chunk('IHDR', header),
+      chunk('IDAT', compressed),
+      chunk('IEND', new Uint8Array()),
+    ],
     { type: 'image/png' },
   );
 }
 
 async function deflate(data: Uint8Array) {
-  const stream = new Blob([data as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new CompressionStream('deflate'));
+  const stream = new Blob([data as Uint8Array<ArrayBuffer>])
+    .stream()
+    .pipeThrough(new CompressionStream('deflate'));
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 

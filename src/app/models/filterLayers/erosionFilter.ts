@@ -87,7 +87,12 @@ export class ErosionFilter implements FilterLayer<typeof parameters> {
 
   renderLayers(source: LayerImage, settings: ErosionSettings, { seed, report }: RenderContext) {
     const { size } = source;
-    const { gradients, erosion, result } = this.runErosion(source, settings, seed, scaleReport(report, 0, 0.85));
+    const { gradients, erosion, result } = this.runErosion(
+      source,
+      settings,
+      seed,
+      scaleReport(report, 0, 0.85),
+    );
     report(0.85);
     const gradientImage = this.drawGradients(source, gradients);
     report(0.9);
@@ -103,11 +108,20 @@ export class ErosionFilter implements FilterLayer<typeof parameters> {
     ];
   }
 
-  private runErosion(source: LayerImage, settings: ErosionSettings, seed: number, report: ProgressReporter) {
+  private runErosion(
+    source: LayerImage,
+    settings: ErosionSettings,
+    seed: number,
+    report: ProgressReporter,
+  ) {
     const gradients = this.computeGradients(source);
     const erosion = this.erode(source, gradients, settings, seed, report);
     const elevation = source.elevation.map((value, index) => value + erosion.heightDelta[index]);
-    return { gradients, erosion, result: layerImage('Erosion Result', source.size, elevation, source.color) };
+    return {
+      gradients,
+      erosion,
+      result: layerImage('Erosion Result', source.size, elevation, source.color),
+    };
   }
 
   private erode(
@@ -136,9 +150,21 @@ export class ErosionFilter implements FilterLayer<typeof parameters> {
         const index = x + y * size;
         const slopeX = gradients[index * 2] * slopeScale;
         const slopeY = gradients[index * 2 + 1] * slopeScale;
-        this.erodePixel(octaves, settings, pixelSize, x, y, slopeX, slopeY, fadeTarget[index], pixel);
+        this.erodePixel(
+          octaves,
+          settings,
+          pixelSize,
+          x,
+          y,
+          slopeX,
+          slopeY,
+          fadeTarget[index],
+          pixel,
+        );
 
-        const offset = this.lerp(settings.heightOffset, -fadeTarget[index], settings.heightOffsetFade) * magnitude;
+        const offset =
+          this.lerp(settings.heightOffset, -fadeTarget[index], settings.heightOffsetFade) *
+          magnitude;
         heightDelta[index] = (pixel.height + offset) / ELEVATION_TO_MAP_HEIGHT;
         ridgeMap[index] = pixel.ridgeMap;
       }
@@ -154,7 +180,11 @@ export class ErosionFilter implements FilterLayer<typeof parameters> {
     let roundingMultiplier = 1;
 
     for (let i = 0; i < settings.octaves; i++) {
-      const cellsPerSide = this.clamp(Math.round(size / (wavelength * settings.cellScale)), 1, size);
+      const cellsPerSide = this.clamp(
+        Math.round(size / (wavelength * settings.cellScale)),
+        1,
+        size,
+      );
       const pivots = this.generateJitterGrid(cellsPerSide, size, seed + i);
       octaves.push({
         field: this.createPivotField(pivots, size, size / cellsPerSide),
@@ -187,18 +217,30 @@ export class ErosionFilter implements FilterLayer<typeof parameters> {
     let fadeTarget = this.clamp(inputFadeTarget, -1, 1);
 
     const inputRounding = this.roundingFor(settings, fadeTarget) * settings.inputRounding;
-    let mask = this.easeOut(this.smoothStart(slopeLength * settings.inputOnset, inputRounding * settings.inputOnset));
+    let mask = this.easeOut(
+      this.smoothStart(slopeLength * settings.inputOnset, inputRounding * settings.inputOnset),
+    );
     let ridgeMapMask = this.easeOut(slopeLength * settings.ridgeMapInputOnset);
     let ridgeMapFadeTarget = fadeTarget;
 
-    let gullySlopeX = this.lerp(slopeX, (slopeX / slopeLength) * settings.assumedSlope, settings.assumedSlopeAmount);
-    let gullySlopeY = this.lerp(slopeY, (slopeY / slopeLength) * settings.assumedSlope, settings.assumedSlopeAmount);
+    let gullySlopeX = this.lerp(
+      slopeX,
+      (slopeX / slopeLength) * settings.assumedSlope,
+      settings.assumedSlopeAmount,
+    );
+    let gullySlopeY = this.lerp(
+      slopeY,
+      (slopeY / slopeLength) * settings.assumedSlope,
+      settings.assumedSlopeAmount,
+    );
     let height = 0;
 
     for (const octave of octaves) {
       const gullySlopeLength = Math.hypot(gullySlopeX, gullySlopeY);
-      const directionX = gullySlopeLength > ERROR_CUTOFF ? gullySlopeX / gullySlopeLength : gullySlopeX;
-      const directionY = gullySlopeLength > ERROR_CUTOFF ? gullySlopeY / gullySlopeLength : gullySlopeY;
+      const directionX =
+        gullySlopeLength > ERROR_CUTOFF ? gullySlopeX / gullySlopeLength : gullySlopeX;
+      const directionY =
+        gullySlopeLength > ERROR_CUTOFF ? gullySlopeY / gullySlopeLength : gullySlopeY;
       const sideX = -directionY * octave.frequency;
       const sideY = directionX * octave.frequency;
       this.sampleStripes(octave.field, x, y, sideX, sideY, settings.normalization, phasor);
@@ -214,7 +256,9 @@ export class ErosionFilter implements FilterLayer<typeof parameters> {
       fadeTarget = fadedGully;
 
       const octaveRounding = this.roundingFor(settings, phasor.cos) * octave.roundingMultiplier;
-      const octaveMask = this.easeOut(this.smoothStart(sloping * settings.octaveOnset, octaveRounding * settings.octaveOnset));
+      const octaveMask = this.easeOut(
+        this.smoothStart(sloping * settings.octaveOnset, octaveRounding * settings.octaveOnset),
+      );
       mask = this.powInv(mask, settings.detail) * octaveMask;
 
       ridgeMapFadeTarget = this.lerp(ridgeMapFadeTarget, phasor.cos, ridgeMapMask);
@@ -226,12 +270,18 @@ export class ErosionFilter implements FilterLayer<typeof parameters> {
   }
 
   private roundingFor(settings: ErosionSettings, heightOnRidge: number) {
-    return this.lerp(settings.creaseRounding, settings.ridgeRounding, this.clamp(heightOnRidge + 0.5, 0, 1));
+    return this.lerp(
+      settings.creaseRounding,
+      settings.ridgeRounding,
+      this.clamp(heightOnRidge + 0.5, 0, 1),
+    );
   }
 
   private computeFadeTarget(elevation: Float32Array, range: number) {
     const mean = elevation.reduce((sum, value) => sum + value, 0) / elevation.length;
-    return elevation.map((value) => this.clamp(((value - mean) * ELEVATION_TO_MAP_HEIGHT) / range, -1, 1));
+    return elevation.map((value) =>
+      this.clamp(((value - mean) * ELEVATION_TO_MAP_HEIGHT) / range, -1, 1),
+    );
   }
 
   private generateJitterGrid(cellsPerSide: number, size: number, seed: number) {
@@ -240,7 +290,7 @@ export class ErosionFilter implements FilterLayer<typeof parameters> {
     const cellSize = size / cellsPerSide;
 
     for (let i = 0; i < cellsPerSide * cellsPerSide; i++) {
-      const x = i % cellsPerSide * cellSize + rnd.random() * cellSize;
+      const x = (i % cellsPerSide) * cellSize + rnd.random() * cellSize;
       const y = Math.floor(i / cellsPerSide) * cellSize + rnd.random() * cellSize;
       points.push({ x, y });
     }
@@ -294,8 +344,16 @@ export class ErosionFilter implements FilterLayer<typeof parameters> {
     let sinSum = 0;
     let weightSum = 0;
 
-    for (let cellY = Math.max(bucketY - 1, 0); cellY <= Math.min(bucketY + 1, bucketsPerSide - 1); cellY++) {
-      for (let cellX = Math.max(bucketX - 1, 0); cellX <= Math.min(bucketX + 1, bucketsPerSide - 1); cellX++) {
+    for (
+      let cellY = Math.max(bucketY - 1, 0);
+      cellY <= Math.min(bucketY + 1, bucketsPerSide - 1);
+      cellY++
+    ) {
+      for (
+        let cellX = Math.max(bucketX - 1, 0);
+        cellX <= Math.min(bucketX + 1, bucketsPerSide - 1);
+        cellX++
+      ) {
         const bucket = cellX + cellY * bucketsPerSide;
         for (let slot = bucketStart[bucket]; slot < bucketStart[bucket + 1]; slot++) {
           const offsetX = x - pivotX[slot];
@@ -348,7 +406,12 @@ export class ErosionFilter implements FilterLayer<typeof parameters> {
   private drawPivotField(source: LayerImage, field: PivotField) {
     const { size } = source;
     const cellsPerSide = Math.round(size / field.spacing);
-    const image = layerImage('Jitter Grid', size, source.elevation, new Uint8ClampedArray(size * size * 3));
+    const image = layerImage(
+      'Jitter Grid',
+      size,
+      source.elevation,
+      new Uint8ClampedArray(size * size * 3),
+    );
     drawVoronoi(image, calculateVoronoi(field.pivots, size));
 
     for (let i = 0; i < cellsPerSide - 1; i++) {
@@ -373,8 +436,10 @@ export class ErosionFilter implements FilterLayer<typeof parameters> {
         const right = x < size - 1 ? x + 1 : x;
 
         const index = (x + y * size) * 2;
-        gradients[index] = (elevation[right + y * size] - elevation[left + y * size]) / (right - left);
-        gradients[index + 1] = (elevation[x + down * size] - elevation[x + up * size]) / (down - up);
+        gradients[index] =
+          (elevation[right + y * size] - elevation[left + y * size]) / (right - left);
+        gradients[index + 1] =
+          (elevation[x + down * size] - elevation[x + up * size]) / (down - up);
       }
     }
 
@@ -382,7 +447,12 @@ export class ErosionFilter implements FilterLayer<typeof parameters> {
   }
 
   private drawGradients(source: LayerImage, gradients: Float32Array) {
-    const image = layerImage('Gradient', source.size, source.elevation, new Uint8ClampedArray(source.size * source.size * 3).fill(255));
+    const image = layerImage(
+      'Gradient',
+      source.size,
+      source.elevation,
+      new Uint8ClampedArray(source.size * source.size * 3).fill(255),
+    );
     const spacing = source.size / ARROWS_PER_SIDE;
 
     const samples: { x: number; y: number; gradient: Vector2 }[] = [];
