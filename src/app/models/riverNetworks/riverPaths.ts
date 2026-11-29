@@ -1,5 +1,6 @@
+import { MathUtils } from 'three';
 import Srand, { SrandInstance } from 'seeded-rand';
-import { Point } from '../common';
+import { Point } from '../voronoi';
 import { channelSize, Classification, ROSGEN_CLASSES, RosgenType } from './classifications';
 import { closestPointOnSegment, isInsidePolygon } from './geometry';
 import { RiverNode } from './graph';
@@ -53,7 +54,7 @@ export function buildRiverPaths(
   settings: RiverPathSettings,
   seed: number,
 ): RiverPath[] {
-  const rnd = new Srand(seed);
+  const random = new Srand(seed);
   const crossings = nodes.map((node) =>
     node.parent >= 0 ? crossingPoint(node, nodes[node.parent], hydrology) : undefined,
   );
@@ -74,7 +75,7 @@ export function buildRiverPaths(
           amplitude,
           SUBDIVISION_EDGES * settings.edgeLength,
           polygon,
-          rnd,
+          random,
         ),
         flow,
         type: piece.type,
@@ -211,7 +212,7 @@ function pointAt(points: PathPoint[], lengths: number[], arclength: number): Pat
   for (let i = 1; i < points.length; i++) {
     if (arclength <= lengths[i] || i === points.length - 1) {
       const span = lengths[i] - lengths[i - 1];
-      const t = span > 0 ? Math.min(1, Math.max(0, (arclength - lengths[i - 1]) / span)) : 0;
+      const t = span > 0 ? MathUtils.clamp((arclength - lengths[i - 1]) / span, 0, 1) : 0;
       const a = points[i - 1];
       const b = points[i];
       return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t };
@@ -276,7 +277,7 @@ function findJunction(
       continue;
     }
     const meeting = Math.acos(
-      Math.min(1, Math.max(-1, (dx * sample.tangent.x + dy * sample.tangent.y) / distance)),
+      MathUtils.clamp((dx * sample.tangent.x + dy * sample.tangent.y) / distance, -1, 1),
     );
     const error = Math.abs(meeting - angle);
     if (error < bestError) {
@@ -292,7 +293,7 @@ function meander(
   amplitude: number,
   maxSegment: number,
   polygon: Point[],
-  rnd: SrandInstance,
+  random: SrandInstance,
 ) {
   const result: PathPoint[] = [points[0]];
   const subdivide = (a: PathPoint, b: PathPoint) => {
@@ -304,7 +305,7 @@ function meander(
       return;
     }
 
-    let offset = (rnd.random() * 2 - 1) * amplitude * length;
+    let offset = (random.random() * 2 - 1) * amplitude * length;
     let middle: PathPoint = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 };
     for (let attempt = 0; attempt <= MEANDER_RETRIES; attempt++) {
       const candidate = {

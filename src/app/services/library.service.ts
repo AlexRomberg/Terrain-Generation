@@ -1,4 +1,5 @@
 import { inject, Service, signal } from '@angular/core';
+import { errorMessage } from '../models/errorMessage';
 import { finalKey, pipelineSteps } from '../models/pipelineConfig';
 import { LayerState } from './layer-state.service';
 import { LibraryEntry, LibraryStore, StoredResult } from './library-store';
@@ -34,7 +35,7 @@ export class LibraryService {
           this.renderer.storeResult(key, stored.result);
         }
       } catch (error) {
-        this.message.set(`The stored result could not be loaded: ${describe(error)}`);
+        this.message.set(`The stored result could not be loaded: ${errorMessage(error)}`);
       }
     }
 
@@ -68,7 +69,7 @@ export class LibraryService {
       this.entries.update((entries) => [...entries, entry]);
       this.activeId.set(entry.id);
     } catch (error) {
-      this.message.set(`Saving failed: ${describe(error)}`);
+      this.message.set(`Saving failed: ${errorMessage(error)}`);
     } finally {
       this.busy.set(false);
     }
@@ -82,7 +83,7 @@ export class LibraryService {
         entries.map((existing) => (existing.id === entry.id ? renamed : existing)),
       );
     } catch (error) {
-      this.message.set(`Renaming failed: ${describe(error)}`);
+      this.message.set(`Renaming failed: ${errorMessage(error)}`);
     }
   }
 
@@ -94,7 +95,7 @@ export class LibraryService {
         this.activeId.set(undefined);
       }
     } catch (error) {
-      this.message.set(`Deleting failed: ${describe(error)}`);
+      this.message.set(`Deleting failed: ${errorMessage(error)}`);
     }
   }
 
@@ -105,7 +106,7 @@ export class LibraryService {
     } catch (error) {
       await this.store.save(entry);
       this.message.set(
-        `The result could not be stored (${describe(error)}), saved the parameters only.`,
+        `The result could not be stored (${errorMessage(error)}), saved the parameters only.`,
       );
     }
   }
@@ -115,11 +116,7 @@ export class LibraryService {
       const entries = await this.store.list();
       this.entries.set(entries.sort((a, b) => a.createdAt - b.createdAt));
     } catch (error) {
-      this.message.set(`The presets could not be loaded: ${describe(error)}`);
+      this.message.set(`The presets could not be loaded: ${errorMessage(error)}`);
     }
   }
-}
-
-function describe(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
 }

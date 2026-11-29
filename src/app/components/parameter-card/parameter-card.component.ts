@@ -1,6 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { EditableLayer } from '../../models/layerParameter';
+import { EditableLayer } from '../../services/editable-layer';
 
 @Component({
   imports: [FormsModule],

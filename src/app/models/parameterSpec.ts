@@ -1,5 +1,3 @@
-import { LayerImage } from './layerImage';
-
 export interface NumberSpec {
   kind: 'number';
   label: string;
@@ -61,41 +59,6 @@ export function selectParam<T extends string>(
 ): SelectSpec<T> {
   return { kind: 'select', label, initial, options };
 }
-
-export type ProgressReporter = (fraction: number) => void;
-
-export interface RenderContext {
-  seed: number;
-  report: ProgressReporter;
-}
-
-export function scaleReport(report: ProgressReporter, from: number, to: number): ProgressReporter {
-  return (fraction) => report(from + (to - from) * fraction);
-}
-
-export interface BaseLayer<P extends ParameterSpecs = ParameterSpecs> {
-  readonly role: 'base';
-  readonly type: string;
-  readonly name: string;
-  readonly parameters: P;
-  render(params: ParameterValues<P>, context: RenderContext): LayerImage;
-  renderLayers(params: ParameterValues<P>, context: RenderContext): LayerImage[];
-}
-
-export interface FilterLayer<P extends ParameterSpecs = ParameterSpecs> {
-  readonly role: 'filter';
-  readonly type: string;
-  readonly name: string;
-  readonly parameters: P;
-  render(source: LayerImage, params: ParameterValues<P>, context: RenderContext): LayerImage;
-  renderLayers(
-    source: LayerImage,
-    params: ParameterValues<P>,
-    context: RenderContext,
-  ): LayerImage[];
-}
-
-export type Layer = BaseLayer | FilterLayer;
 
 export function normalizeParams(
   specs: ParameterSpecs,

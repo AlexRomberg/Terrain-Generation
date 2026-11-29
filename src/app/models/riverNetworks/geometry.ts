@@ -1,4 +1,5 @@
-import { Point } from '../common';
+import { MathUtils } from 'three';
+import { Point } from '../voronoi';
 
 export function signedArea(polygon: readonly Point[]) {
   let area = 0;
@@ -120,7 +121,7 @@ export function distanceToSegment(p: Point, a: Point, b: Point) {
   const lengthSquared = dx * dx + dy * dy;
   const t =
     lengthSquared > 0
-      ? Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSquared))
+      ? MathUtils.clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSquared, 0, 1)
       : 0;
   return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 }
@@ -155,7 +156,7 @@ export function closestPointOnSegment(p: Point, a: Point, b: Point): Point {
   const lengthSquared = dx * dx + dy * dy;
   const t =
     lengthSquared > 0
-      ? Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSquared))
+      ? MathUtils.clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / lengthSquared, 0, 1)
       : 0;
   return { x: a.x + t * dx, y: a.y + t * dy };
 }

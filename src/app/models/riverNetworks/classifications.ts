@@ -1,3 +1,4 @@
+import { MathUtils } from 'three';
 import { RiverNode } from './graph';
 import { Hydrology } from './hydrology';
 
@@ -52,7 +53,7 @@ export const ROSGEN_CLASSES: Record<RosgenType, RosgenClass> = {
 };
 
 export function profileDepth(profile: Profile, across: number) {
-  const x = Math.min(1, Math.max(-1, across));
+  const x = MathUtils.clamp(across, -1, 1);
   for (let i = 1; i < profile.length; i++) {
     const [toX, toValue] = profile[i];
     if (x <= toX) {

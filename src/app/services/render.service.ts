@@ -145,7 +145,7 @@ export class RenderService {
       request: { kind: RenderRequestKind.Pipeline, steps: remaining, input: results[start - 1] },
       count: steps.length,
       offset: start,
-      label: (index) => remaining[index].name,
+      label: (index) => remaining[index].label,
       onResult: (message) => {
         if (message.kind === RenderResponseKind.Step) {
           results[start + message.index] = message.result;

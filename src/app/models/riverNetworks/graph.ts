@@ -1,6 +1,6 @@
 import Srand, { SrandInstance } from 'seeded-rand';
-import { Point } from '../common';
-import { ProgressReporter } from '../layerDefinition';
+import { Point } from '../voronoi';
+import { ProgressReporter } from '../layer';
 import { SpatialGrid } from '../spatialGrid';
 import { Domain } from './domain';
 import { distanceToSegment, segmentDistance } from './geometry';
@@ -74,7 +74,7 @@ class NetworkGrowth {
   constructor(
     private readonly domain: Domain,
     private readonly settings: GrowthSettings,
-    private readonly rnd: SrandInstance,
+    private readonly random: SrandInstance,
   ) {
     this.nodeGrid = new SpatialGrid(domain.size, settings.edgeLength);
     this.edgeGrid = new SpatialGrid(domain.size, settings.edgeLength);
@@ -144,7 +144,7 @@ class NetworkGrowth {
     }
 
     if (priority <= 1) {
-      const count = 1 + Math.floor(this.rnd.random() * FILLING_MAX_CHILDREN);
+      const count = 1 + Math.floor(this.random.random() * FILLING_MAX_CHILDREN);
       const sector = (2 * FILLING_SPREAD) / count;
       return Array.from({ length: count }, (_, i) => ({
         priority: 1,
@@ -153,7 +153,7 @@ class NetworkGrowth {
       }));
     }
 
-    const roll = this.rnd.random();
+    const roll = this.random.random();
     if (roll < this.probabilities.continuation) {
       return [{ priority, minAngle: -CONTINUATION_SPREAD, maxAngle: CONTINUATION_SPREAD }];
     }
@@ -164,8 +164,8 @@ class NetworkGrowth {
       ];
     }
 
-    const side = this.rnd.random() < 0.5 ? 1 : -1;
-    const minorPriority = 1 + Math.floor(this.rnd.random() * (priority - 1));
+    const side = this.random.random() < 0.5 ? 1 : -1;
+    const minorPriority = 1 + Math.floor(this.random.random() * (priority - 1));
     const minorAngles = [side * ASYMMETRIC_MINOR_MIN, side * ASYMMETRIC_MINOR_MAX].sort(
       (a, b) => a - b,
     );
@@ -178,7 +178,7 @@ class NetworkGrowth {
   private placeChild(node: RiverNode, spec: ChildSpec) {
     const attempts = spec.minAngle === spec.maxAngle ? 1 : CHILD_ATTEMPTS;
     for (let attempt = 0; attempt < attempts; attempt++) {
-      const angle = spec.minAngle + this.rnd.random() * (spec.maxAngle - spec.minAngle);
+      const angle = spec.minAngle + this.random.random() * (spec.maxAngle - spec.minAngle);
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
       const direction = {

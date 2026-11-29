@@ -5,6 +5,11 @@ export interface LayerImage {
   color?: Uint8ClampedArray;
 }
 
+export interface ValueRange {
+  min: number;
+  max: number;
+}
+
 export function layerImage(
   label: string,
   size: number,
@@ -14,13 +19,19 @@ export function layerImage(
   return color ? { label, size, elevation, color } : { label, size, elevation };
 }
 
-export function zeroElevation(image: LayerImage): LayerImage {
-  const { elevation } = image;
+export function valueRange(values: Iterable<number>): ValueRange {
   let min = Infinity;
-  for (const value of elevation) {
+  let max = -Infinity;
+  for (const value of values) {
     min = Math.min(min, value);
+    max = Math.max(max, value);
   }
-  return { ...image, elevation: elevation.map((value) => value - min) };
+  return { min, max };
+}
+
+export function zeroElevation(image: LayerImage): LayerImage {
+  const { min } = valueRange(image.elevation);
+  return { ...image, elevation: image.elevation.map((value) => value - min) };
 }
 
 export function buffersOf(images: readonly LayerImage[]) {

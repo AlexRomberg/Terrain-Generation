@@ -1,7 +1,8 @@
+import { MathUtils } from 'three';
 import Srand, { SrandInstance } from 'seeded-rand';
-import { Point } from '../common';
-import { ProgressReporter } from '../layerDefinition';
-import { gradientNoise } from '../noise';
+import { Point } from '../voronoi';
+import { ProgressReporter } from '../layer';
+import { createNoiseField } from '../noise';
 import { SpatialGrid } from '../spatialGrid';
 import { profileDepth, ROSGEN_CLASSES } from './classifications';
 import { closestPointOnSegment } from './geometry';
@@ -20,9 +21,8 @@ const MIN_CARVE_RADIUS_PIXELS = 1.5;
 const MIN_BUCKET_PIXELS = 4;
 const NOISE_WAVELENGTH_EDGES = 0.5;
 const NOISE_OCTAVES = 3;
+const NOISE_LACUNARITY = 2;
 const NOISE_GAIN = 0.5;
-const NOISE_OFFSET_RANGE = 1000;
-const PROGRESS_ROWS = 64;
 
 export interface TerrainPrimitive extends Point {
   cell: number;
@@ -51,7 +51,7 @@ export function createTerrainPrimitives(
   settings: PrimitiveSettings,
   seed: number,
 ): TerrainPrimitive[] {
-  const rnd = new Srand(seed);
+  const random = new Srand(seed);
   const riversByCell: Segment[][] = nodes.map(() => []);
   for (const path of paths) {
     for (let i = 1; i < path.points.length; i++) {
@@ -75,7 +75,7 @@ export function createTerrainPrimitives(
     const rivers =
       riversByCell[node.id].length > 0 ? riversByCell[node.id] : [{ a: node, b: node }];
 
-    for (const center of sampleCell(node.id, hydrology, settings, rnd)) {
+    for (const center of sampleCell(node.id, hydrology, settings, random)) {
       const river = nearestOnSegments(center.point, rivers);
       const crest = nearestOnSegments(center.point, crests);
       const total = river.distance + crest.distance;
@@ -136,7 +136,7 @@ function sampleCell(
   cell: number,
   hydrology: Hydrology,
   settings: PrimitiveSettings,
-  rnd: SrandInstance,
+  random: SrandInstance,
 ) {
   const { lookup } = hydrology.voronoi;
   const { size, primitivesPerCell: count } = settings;
@@ -160,8 +160,8 @@ function sampleCell(
     attempt++
   ) {
     const point = {
-      x: minX + rnd.random() * (maxX - minX),
-      y: minY + rnd.random() * (maxY - minY),
+      x: minX + random.random() * (maxX - minX),
+      y: minY + random.random() * (maxY - minY),
     };
     if (lookup[Math.round(point.x) + Math.round(point.y) * size] !== cell) {
       continue;
@@ -259,15 +259,18 @@ export function evaluateTerrain(
     bucketSize,
   );
 
-  const noise = createRoughnessNoise(settings.edgeLength, seed);
+  const noise = createNoiseField(seed, {
+    frequency: 1 / (NOISE_WAVELENGTH_EDGES * settings.edgeLength),
+    count: NOISE_OCTAVES,
+    lacunarity: NOISE_LACUNARITY,
+    gain: NOISE_GAIN,
+  });
   const height = new Float32Array(size * size);
   const terrain = settings.keepLayers ? new Float32Array(size * size) : undefined;
   const riverWeight = settings.keepLayers ? new Float32Array(size * size) : undefined;
 
   for (let y = 0; y < size; y++) {
-    if (y % PROGRESS_ROWS === 0) {
-      report(y / size);
-    }
+    report(y / size);
     const bucketY = Math.min(terrainGrid.bucketsPerSide - 1, Math.floor(y / bucketSize));
     for (let x = 0; x < size; x++) {
       const bucket =
@@ -304,7 +307,7 @@ export function evaluateTerrain(
         const lengthSquared = sx * sx + sy * sy;
         const t =
           lengthSquared > 0
-            ? Math.min(1, Math.max(0, ((x - a.x) * sx + (y - a.y) * sy) / lengthSquared))
+            ? MathUtils.clamp(((x - a.x) * sx + (y - a.y) * sy) / lengthSquared, 0, 1)
             : 0;
         const px = x - (a.x + t * sx);
         const py = y - (a.y + t * sy);
@@ -345,7 +348,7 @@ function buildDiskGrid(
 ): DiskGrid {
   const bucketsPerSide = Math.max(1, Math.ceil(size / bucketSize));
   const bucketOf = (coordinate: number) =>
-    Math.min(bucketsPerSide - 1, Math.max(0, Math.floor(coordinate / bucketSize)));
+    MathUtils.clamp(Math.floor(coordinate / bucketSize), 0, bucketsPerSide - 1);
   const visit = (i: number, action: (bucket: number) => void) => {
     const fromX = bucketOf(xs[i] - reach[i]);
     const toX = bucketOf(xs[i] + reach[i]);
@@ -373,27 +376,4 @@ function buildDiskGrid(
     });
   }
   return { bucketSize, bucketsPerSide, start, items };
-}
-
-function createRoughnessNoise(edgeLength: number, seed: number) {
-  const rnd = new Srand(seed);
-  const offsetX = rnd.random() * NOISE_OFFSET_RANGE;
-  const offsetY = rnd.random() * NOISE_OFFSET_RANGE;
-  const baseFrequency = 1 / (NOISE_WAVELENGTH_EDGES * edgeLength);
-  let normalization = 0;
-  for (let octave = 0, amplitude = 1; octave < NOISE_OCTAVES; octave++, amplitude *= NOISE_GAIN) {
-    normalization += amplitude;
-  }
-
-  return (x: number, y: number) => {
-    let value = 0;
-    let frequency = baseFrequency;
-    let amplitude = 1;
-    for (let octave = 0; octave < NOISE_OCTAVES; octave++) {
-      value += gradientNoise(offsetX + x * frequency, offsetY + y * frequency) * amplitude;
-      frequency *= 2;
-      amplitude *= NOISE_GAIN;
-    }
-    return value / normalization;
-  };
 }

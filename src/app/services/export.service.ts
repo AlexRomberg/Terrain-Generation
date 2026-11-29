@@ -1,4 +1,5 @@
 import { inject, Service, signal } from '@angular/core';
+import { errorMessage } from '../models/errorMessage';
 import { LayerImage } from '../models/layerImage';
 import { ExportFormat } from '../render/exporters';
 import { RenderRequestKind, RenderResponseKind, runWorker } from '../render/renderProtocol';
@@ -35,7 +36,7 @@ export class ExportService {
     try {
       download(await this.run(image, format), name);
     } catch (error) {
-      this.error.set(`Export failed: ${error instanceof Error ? error.message : String(error)}`);
+      this.error.set(`Export failed: ${errorMessage(error)}`);
     } finally {
       this.busy.set(false);
     }

@@ -4,8 +4,6 @@ import {
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
-import { provideRouter } from '@angular/router';
-import { routes } from './app.routes';
 import { ExportService } from './services/export.service';
 
 declare global {
@@ -19,7 +17,6 @@ declare global {
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes),
     provideAppInitializer(() => {
       const exporter = inject(ExportService);
       window.layers = () => exporter.layers();

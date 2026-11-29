@@ -1,4 +1,4 @@
-import { calculateVoronoi, calculateVoronoiTopology, Point, VoronoiResult } from '../common';
+import { calculateVoronoi, calculateVoronoiTopology, Point, Voronoi } from '../voronoi';
 import { Domain } from './domain';
 import { RiverNode } from './graph';
 import { SlopeMap } from './slopeMaps';
@@ -30,7 +30,7 @@ export interface Cell {
 }
 
 export interface Hydrology {
-  voronoi: VoronoiResult;
+  voronoi: Voronoi;
   cellArea: Float64Array;
   drainageArea: Float64Array;
   flow: Float64Array;
@@ -97,7 +97,7 @@ export function flowFromArea(squareMeters: number) {
   );
 }
 
-function borderVertices(voronoi: VoronoiResult, size: number) {
+function borderVertices(voronoi: Voronoi, size: number) {
   const { lookup, points } = voronoi;
   const last = size - 1;
   const result: { x: number; y: number; cells: number[] }[] = [];
@@ -151,7 +151,7 @@ function bisectorOnBorder(a: Point, b: Point, horizontal: boolean, fixed: number
   return (bDistance - aDistance) / denominator;
 }
 
-function buildCells(nodes: RiverNode[], voronoi: VoronoiResult, vertices: CrestVertex[]): Cell[] {
+function buildCells(nodes: RiverNode[], voronoi: Voronoi, vertices: CrestVertex[]): Cell[] {
   const cellVertices: number[][] = nodes.map(() => []);
   vertices.forEach((vertex, index) => {
     for (const cell of vertex.cells) {

@@ -49,5 +49,5 @@ function focusedLayout(step: RenderedStep, layers: LayerImage[]): StackLayout {
 }
 
 function stepEntry(step: RenderedStep, focusable = true): StackEntry {
-  return { id: step.spec.id, label: step.spec.name, image: step.result, focusable };
+  return { id: step.spec.id, label: step.spec.label, image: step.result, focusable };
 }

@@ -1,18 +1,11 @@
 import Srand, { SrandInstance } from 'seeded-rand';
-import { drawLine, drawPixel } from '../drawing';
-import {
-  BaseLayer,
-  numberParam,
-  ParameterValues,
-  ProgressReporter,
-  RenderContext,
-  scaleReport,
-} from '../layerDefinition';
-import { layerImage } from '../layerImage';
+import { ColorImage, colorImage, drawLine, drawPixel, paintGray, RGB } from '../drawing';
+import { BaseLayer, ProgressReporter, scaleReport } from '../layer';
+import { layerImage, ValueRange, valueRange } from '../layerImage';
+import { numberParam } from '../parameterSpec';
 import { SIZE, UNIT_TO_ELEVATION } from '../terrain';
 
 type Phase = 'Diamond' | 'Square';
-type Color = [number, number, number];
 type Points = Float64Array[];
 
 interface PhaseRecord {
@@ -22,8 +15,8 @@ interface PhaseRecord {
 }
 
 const VISUALIZED_PASSES = 4;
-const NEW_POINT_COLOR: Color = [255, 0, 0];
-const EARLIER_POINT_COLOR: Color = [0, 120, 255];
+const NEW_POINT_COLOR: RGB = [255, 0, 0];
+const EARLIER_POINT_COLOR: RGB = [0, 120, 255];
 const LINE_WIDTH = 6;
 const NEW_POINT_WIDTH = 32;
 const EARLIER_POINT_WIDTH = 24;
@@ -40,6 +33,7 @@ const SQUARE_NEIGHBOURS = [
   [1, 0],
 ];
 const LAYER_PROGRESS_SHARE = 0.6;
+const PROGRESS_POINT_INTERVAL = 0x10000;
 
 const parameters = {
   cornerTL: numberParam('Top Left Corner', 1, -1, 1, 0.1),
@@ -50,23 +44,18 @@ const parameters = {
   smoothness: numberParam('Smoothness', 1, 0, 2, 0.1),
 };
 
-type DiamondSquareParams = ParameterValues<typeof parameters>;
+export class DiamondSquare extends BaseLayer<typeof parameters> {
+  static readonly type = 'diamond-square';
+  static readonly label = 'Diamond Square';
+  static readonly parameters = parameters;
 
-export class DiamondSquare implements BaseLayer<typeof parameters> {
-  readonly role = 'base';
-  readonly type = 'diamond-square';
-  readonly name = 'Diamond Square';
-  readonly parameters = parameters;
-
-  render(params: DiamondSquareParams, { seed, report }: RenderContext) {
-    return this.resultImage(this.runDiamondSquare(params, seed, report));
+  render(report: ProgressReporter) {
+    return this.toImage(this.heights(this.runDiamondSquare(report)));
   }
 
-  renderLayers(params: DiamondSquareParams, { seed, report }: RenderContext) {
+  override renderLayers(report: ProgressReporter) {
     const phases: PhaseRecord[] = [];
     const points = this.runDiamondSquare(
-      params,
-      seed,
       scaleReport(report, 0, LAYER_PROGRESS_SHARE),
       (phase, pass, step) => {
         if (pass <= VISUALIZED_PASSES) {
@@ -75,26 +64,21 @@ export class DiamondSquare implements BaseLayer<typeof parameters> {
       },
     );
     const heights = this.heights(points);
-    const min = heights.reduce((a, b) => Math.min(a, b), Infinity);
-    const max = heights.reduce((a, b) => Math.max(a, b), -Infinity);
-    const result = this.toImage(heights);
+    const heightRange = valueRange(heights);
+    const terrain = this.toImage(heights);
     const reportPhase = scaleReport(report, LAYER_PROGRESS_SHARE, 1);
 
     const images = phases.map((record, index) => {
       reportPhase(index / phases.length);
-      return this.renderPhase(points, record, result.elevation, min, max);
+      return this.renderPhase(points, record, terrain.elevation, heightRange);
     });
 
-    return [...images, result];
-  }
-
-  private resultImage(points: Points) {
-    return this.toImage(this.heights(points));
+    return [...images, terrain];
   }
 
   private toImage(heights: Float32Array) {
     return layerImage(
-      'Diamond Square',
+      DiamondSquare.label,
       SIZE,
       heights.map((height) => height * UNIT_TO_ELEVATION),
     );
@@ -114,15 +98,9 @@ export class DiamondSquare implements BaseLayer<typeof parameters> {
     points: Points,
     { phase, pass, step }: PhaseRecord,
     elevation: Float32Array,
-    min: number,
-    max: number,
+    heightRange: ValueRange,
   ) {
-    const image = layerImage(
-      `Pass ${pass}: ${phase}`,
-      SIZE,
-      elevation,
-      new Uint8ClampedArray(SIZE * SIZE * 3),
-    );
+    const image = colorImage(`Pass ${pass}: ${phase}`, SIZE, elevation);
     const distance = Math.floor(step / 2);
     const neighbours = phase === 'Diamond' ? DIAMOND_NEIGHBOURS : SQUARE_NEIGHBOURS;
     const visitNewPoints = (visit: (x: number, y: number) => void) =>
@@ -130,7 +108,7 @@ export class DiamondSquare implements BaseLayer<typeof parameters> {
         ? this.forEachDiamondPoint(step, visit)
         : this.forEachSquarePoint(step, visit);
 
-    this.fillNearestHeights(points, image.color!, phase, step, min, max);
+    this.fillNearestHeights(points, image, phase, step, heightRange);
 
     visitNewPoints((x, y) => {
       for (const [dx, dy] of neighbours) {
@@ -158,11 +136,10 @@ export class DiamondSquare implements BaseLayer<typeof parameters> {
 
   private fillNearestHeights(
     points: Points,
-    color: Uint8ClampedArray,
+    image: ColorImage,
     phase: Phase,
     step: number,
-    min: number,
-    max: number,
+    { min, max }: ValueRange,
   ) {
     const halfStep = Math.floor(step / 2);
     const spacing = phase === 'Square' ? halfStep : step;
@@ -183,38 +160,32 @@ export class DiamondSquare implements BaseLayer<typeof parameters> {
           }
         }
 
-        const gray = ((points[nearestX][nearestY] - min) / range) * 255;
-        const index = (y * SIZE + x) * 3;
-        color[index] = gray;
-        color[index + 1] = gray;
-        color[index + 2] = gray;
+        paintGray(image, y * SIZE + x, ((points[nearestX][nearestY] - min) / range) * 255);
       }
     }
   }
 
   private runDiamondSquare(
-    params: DiamondSquareParams,
-    seed: number,
     report: ProgressReporter,
     onPhase?: (phase: Phase, pass: number, step: number) => void,
   ): Points {
-    const rnd = new Srand(seed);
+    const random = new Srand(this.seed);
     const points: Points = Array.from({ length: SIZE }, () => new Float64Array(SIZE));
     const total = SIZE * SIZE;
     let visited = 0;
     const tick = () => {
-      if ((++visited & 0xffff) === 0) {
+      if (++visited % PROGRESS_POINT_INTERVAL === 0) {
         report(visited / total);
       }
     };
 
-    points[0][0] = params.cornerTL;
-    points[0][SIZE - 1] = params.cornerBL;
-    points[SIZE - 1][0] = params.cornerTR;
-    points[SIZE - 1][SIZE - 1] = params.cornerBR;
+    points[0][0] = this.params.cornerTL;
+    points[0][SIZE - 1] = this.params.cornerBL;
+    points[SIZE - 1][0] = this.params.cornerTR;
+    points[SIZE - 1][SIZE - 1] = this.params.cornerBR;
 
     let step = SIZE - 1;
-    let scale = params.scale;
+    let scale = this.params.scale;
     let pass = 1;
 
     while (step > 1) {
@@ -223,21 +194,21 @@ export class DiamondSquare implements BaseLayer<typeof parameters> {
 
       //Diamond
       this.forEachDiamondPoint(currentStep, (x, y) => {
-        this.diamondStep(points, currentStep, currentScale, x, y, rnd);
+        this.diamondStep(points, currentStep, currentScale, x, y, random);
         tick();
       });
       onPhase?.('Diamond', pass, currentStep);
 
       //Square
       this.forEachSquarePoint(currentStep, (x, y) => {
-        this.squareStep(points, currentStep, currentScale, x, y, rnd);
+        this.squareStep(points, currentStep, currentScale, x, y, random);
         tick();
       });
       onPhase?.('Square', pass, currentStep);
 
       //Update step & scale
       step = Math.floor(step / 2);
-      scale *= Math.pow(2, -params.smoothness);
+      scale *= Math.pow(2, -this.params.smoothness);
       pass++;
     }
 
@@ -268,7 +239,7 @@ export class DiamondSquare implements BaseLayer<typeof parameters> {
     scale: number,
     x: number,
     y: number,
-    rnd: SrandInstance,
+    random: SrandInstance,
   ) {
     const distance = Math.floor(step / 2);
 
@@ -279,7 +250,7 @@ export class DiamondSquare implements BaseLayer<typeof parameters> {
       points[x + distance]?.[y + distance],
     ];
 
-    points[x][y] = this.averageOf(corners) + (rnd.random() * 2 - 1) * scale;
+    points[x][y] = this.averageOf(corners) + (random.random() * 2 - 1) * scale;
   }
 
   private squareStep(
@@ -288,7 +259,7 @@ export class DiamondSquare implements BaseLayer<typeof parameters> {
     scale: number,
     x: number,
     y: number,
-    rnd: SrandInstance,
+    random: SrandInstance,
   ) {
     const distance = Math.floor(step / 2);
 
@@ -299,7 +270,7 @@ export class DiamondSquare implements BaseLayer<typeof parameters> {
       points[x + distance]?.[y],
     ];
 
-    points[x][y] = this.averageOf(corners) + (rnd.random() * 2 - 1) * scale;
+    points[x][y] = this.averageOf(corners) + (random.random() * 2 - 1) * scale;
   }
 
   private averageOf(values: (number | undefined)[]) {

@@ -1,8 +1,11 @@
 import Srand from 'seeded-rand';
-import { BaseLayer, numberParam, ParameterValues, RenderContext } from '../layerDefinition';
+import { BaseLayer, ProgressReporter } from '../layer';
 import { layerImage } from '../layerImage';
-import { gradientNoise } from '../noise';
+import { fbm, Octaves } from '../noise';
+import { numberParam } from '../parameterSpec';
 import { ELEVATION_TO_MAP_HEIGHT, SIZE } from '../terrain';
+
+const OFFSET_RANGE = 1000;
 
 const parameters = {
   frequency: numberParam('Frequency', 3, 0.5, 20, 0.5),
@@ -12,46 +15,29 @@ const parameters = {
   gain: numberParam('Gain', 0.1, 0, 1, 0.01),
 };
 
-export class FractalNoise implements BaseLayer<typeof parameters> {
-  readonly role = 'base';
-  readonly type = 'fractal-noise';
-  readonly name = 'Fractal Noise';
-  readonly parameters = parameters;
+export class FractalNoise extends BaseLayer<typeof parameters> {
+  static readonly type = 'fractal-noise';
+  static readonly label = 'Fractal Noise';
+  static readonly parameters = parameters;
 
-  render(
-    { frequency, amplitude, octaves, lacunarity, gain }: ParameterValues<typeof parameters>,
-    { seed, report }: RenderContext,
-  ) {
-    const rnd = new Srand(seed);
-    const offsetX = rnd.random() * 1000;
-    const offsetY = rnd.random() * 1000;
+  render(report: ProgressReporter) {
+    const { frequency, amplitude, octaves: count, lacunarity, gain } = this.params;
+    const octaves: Octaves = { frequency, count, lacunarity, gain };
+    const random = new Srand(this.seed);
+    const offsetX = random.random() * OFFSET_RANGE;
+    const offsetY = random.random() * OFFSET_RANGE;
     const elevation = new Float32Array(SIZE * SIZE);
 
     for (let row = 0; row < SIZE; row++) {
-      if ((row & 63) === 0) {
-        report(row / SIZE);
-      }
+      report(row / SIZE);
       const y = row / (SIZE - 1) + offsetY;
       for (let col = 0; col < SIZE; col++) {
         const x = col / (SIZE - 1) + offsetX;
-        let noise = 0;
-        let octaveFrequency = frequency;
-        let octaveAmplitude = 1;
-        for (let octave = 0; octave < octaves; octave++) {
-          noise += gradientNoise(x * octaveFrequency, y * octaveFrequency) * octaveAmplitude;
-          octaveAmplitude *= gain;
-          octaveFrequency *= lacunarity;
-        }
-
-        const mapHeight = noise * amplitude * 0.5 + 0.5;
+        const mapHeight = fbm(x, y, octaves) * amplitude * 0.5 + 0.5;
         elevation[col + row * SIZE] = mapHeight / ELEVATION_TO_MAP_HEIGHT;
       }
     }
 
-    return layerImage('Fractal Noise', SIZE, elevation);
-  }
-
-  renderLayers(params: ParameterValues<typeof parameters>, context: RenderContext) {
-    return [this.render(params, context)];
+    return layerImage(FractalNoise.label, SIZE, elevation);
   }
 }

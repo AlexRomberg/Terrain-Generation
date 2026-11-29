@@ -1,13 +1,8 @@
 import Srand from 'seeded-rand';
-import { Vector2 } from 'three';
-import {
-  BaseLayer,
-  numberParam,
-  ParameterValues,
-  ProgressReporter,
-  RenderContext,
-} from '../layerDefinition';
+import { MathUtils, Vector2 } from 'three';
+import { BaseLayer, ProgressReporter } from '../layer';
 import { LayerImage, layerImage } from '../layerImage';
+import { numberParam } from '../parameterSpec';
 import { SIZE, UNIT_TO_ELEVATION } from '../terrain';
 
 const parameters = {
@@ -18,16 +13,13 @@ const parameters = {
   octaves: numberParam('Octaves', 8, 1, 8, 1),
 };
 
-type PerlinParams = ParameterValues<typeof parameters>;
+export class PerlinNoise extends BaseLayer<typeof parameters> {
+  static readonly type = 'perlin-noise';
+  static readonly label = 'Layered Perlin Noise';
+  static readonly parameters = parameters;
 
-export class PerlinNoise implements BaseLayer<typeof parameters> {
-  readonly role = 'base';
-  readonly type = 'perlin-noise';
-  readonly name = 'Layered Perlin Noise';
-  readonly parameters = parameters;
-
-  render(params: PerlinParams, context: RenderContext) {
-    const layers = this.renderLayers(params, context);
+  render(report: ProgressReporter) {
+    const layers = this.renderLayers(report);
     const elevation = new Float32Array(SIZE * SIZE);
 
     for (let i = 0; i < SIZE * SIZE; i++) {
@@ -41,42 +33,39 @@ export class PerlinNoise implements BaseLayer<typeof parameters> {
     return layerImage('Layered Perlin', SIZE, elevation);
   }
 
-  renderLayers(params: PerlinParams, { seed, report }: RenderContext) {
-    let frequency = params.frequency;
-    let amplitude = params.amplitude;
+  override renderLayers(report: ProgressReporter) {
+    const { octaves, lacunarity, persistence } = this.params;
+    let { frequency, amplitude } = this.params;
     const layers: LayerImage[] = [];
 
-    for (let i = 0; i < params.octaves; i++) {
-      const octave = i;
-      const reportOctave = (fraction: number) => report((octave + fraction) / params.octaves);
-      layers.push(this.generatePerlinLayer(seed, frequency, amplitude, octave, reportOctave));
-      frequency *= params.lacunarity;
-      amplitude *= params.persistence;
+    for (let octave = 0; octave < octaves; octave++) {
+      const reportOctave = (fraction: number) => report((octave + fraction) / octaves);
+      layers.push(this.generatePerlinLayer(frequency, amplitude, octave, reportOctave));
+      frequency *= lacunarity;
+      amplitude *= persistence;
     }
 
     return layers;
   }
 
   private generatePerlinLayer(
-    seed: number,
     frequency: number,
     amplitude: number,
     octave: number,
     report: ProgressReporter,
   ): LayerImage {
-    const data = new Float32Array(SIZE * SIZE);
-    const vectors = this.generateVectors(seed, frequency);
+    const elevation = new Float32Array(SIZE * SIZE);
+    const vectors = this.generateVectors(frequency);
 
     for (let y = 0; y < SIZE; y++) {
-      if ((y & 63) === 0) {
-        report(y / SIZE);
-      }
+      report(y / SIZE);
       for (let x = 0; x < SIZE; x++) {
-        data[y * SIZE + x] = this.perlin(x, y, vectors, frequency, amplitude) * UNIT_TO_ELEVATION;
+        elevation[y * SIZE + x] =
+          this.perlin(x, y, vectors, frequency, amplitude) * UNIT_TO_ELEVATION;
       }
     }
 
-    return layerImage(`Octave ${octave + 1}`, SIZE, data);
+    return layerImage(`Octave ${octave + 1}`, SIZE, elevation);
   }
 
   private perlin(
@@ -101,10 +90,8 @@ export class PerlinNoise implements BaseLayer<typeof parameters> {
     const yf = (y - y0) / (y1 - y0);
 
     //Vectors from corner of square to point
-    const tl = new Vector2(xf, yf);
-    const tr = new Vector2(xf - 1, yf);
-    const bl = new Vector2(xf, yf - 1);
-    const br = new Vector2(xf - 1, yf - 1);
+    const right = xf - 1;
+    const below = yf - 1;
 
     //Random vectors at corners of square
     const ul = vectors[(frequency + 1) * cy + cx];
@@ -113,35 +100,29 @@ export class PerlinNoise implements BaseLayer<typeof parameters> {
     const lr = vectors[(frequency + 1) * (cy + 1) + cx + 1];
 
     //Dot products
-    const tlul = tl.dot(ul);
-    const trur = tr.dot(ur);
-    const blll = bl.dot(ll);
-    const brlr = br.dot(lr);
+    const tlul = xf * ul.x + yf * ul.y;
+    const trur = right * ur.x + yf * ur.y;
+    const blll = xf * ll.x + below * ll.y;
+    const brlr = right * lr.x + below * lr.y;
 
-    const u = this.fade(xf);
-    const v = this.fade(yf);
+    const u = MathUtils.smootherstep(xf, 0, 1);
+    const v = MathUtils.smootherstep(yf, 0, 1);
 
-    return (this.lerp(v, this.lerp(u, tlul, trur), this.lerp(u, blll, brlr)) + 1) * amplitude;
+    const top = MathUtils.lerp(tlul, trur, u);
+    const bottom = MathUtils.lerp(blll, brlr, u);
+    return (MathUtils.lerp(top, bottom, v) + 1) * amplitude;
   }
 
-  private generateVectors(seed: number, frequency: number): Vector2[] {
+  private generateVectors(frequency: number): Vector2[] {
     const gridSize = (frequency + 1) ** 2;
     const vectors: Vector2[] = [];
-    const rnd = new Srand(seed);
+    const random = new Srand(this.seed);
 
     for (let i = 0; i < gridSize; i++) {
-      const angle = rnd.random() * Math.PI * 2;
+      const angle = random.random() * Math.PI * 2;
       vectors[i] = new Vector2(Math.cos(angle), Math.sin(angle));
     }
 
     return vectors;
-  }
-
-  private lerp(t: number, a: number, b: number): number {
-    return a + t * (b - a);
-  }
-
-  private fade(t: number): number {
-    return t * t * t * (t * (t * 6 - 15) + 10);
   }
 }

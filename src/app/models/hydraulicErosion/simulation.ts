@@ -1,4 +1,5 @@
-import { ProgressReporter } from '../layerDefinition';
+import { ProgressReporter } from '../layer';
+import { valueRange } from '../layerImage';
 
 export type RainMode = 'altitude' | 'uniform';
 export type EdgeMode = 'drain' | 'closed';
@@ -18,15 +19,15 @@ export interface SimulationSettings {
 }
 
 export interface ErosionState {
-  n: number;
-  a: Float32Array;
-  w: Float32Array;
-  s: Float32Array;
-  dA: Float32Array;
-  dW: Float32Array;
-  dS: Float32Array;
-  aMin: number;
-  aMean: number;
+  size: number;
+  altitude: Float32Array;
+  water: Float32Array;
+  sediment: Float32Array;
+  altitudeChange: Float32Array;
+  waterChange: Float32Array;
+  sedimentChange: Float32Array;
+  lowestAltitude: number;
+  meanAltitude: number;
 }
 
 const DX = [-1, 0, 1, -1, 1, -1, 0, 1];
@@ -35,26 +36,23 @@ const WEIGHT = DX.map((dx, k) => (dx !== 0 && DY[k] !== 0 ? Math.SQRT1_2 : 1));
 const DISTANCE = WEIGHT.map((weight) => 1 / weight);
 const PROGRESS_STEPS = 16;
 
-export function createState(a: Float32Array, n: number): ErosionState {
-  let aMin = Infinity;
-  for (const value of a) {
-    aMin = Math.min(aMin, value);
-  }
+export function createState(altitude: Float32Array, size: number): ErosionState {
+  const lowestAltitude = valueRange(altitude).min;
   let total = 0;
-  for (const value of a) {
-    total += value - aMin;
+  for (const value of altitude) {
+    total += value - lowestAltitude;
   }
-  const cells = n * n;
+  const cells = size * size;
   return {
-    n,
-    a,
-    w: new Float32Array(cells),
-    s: new Float32Array(cells),
-    dA: new Float32Array(cells),
-    dW: new Float32Array(cells),
-    dS: new Float32Array(cells),
-    aMin,
-    aMean: total / cells,
+    size,
+    altitude,
+    water: new Float32Array(cells),
+    sediment: new Float32Array(cells),
+    altitudeChange: new Float32Array(cells),
+    waterChange: new Float32Array(cells),
+    sedimentChange: new Float32Array(cells),
+    lowestAltitude,
+    meanAltitude: total / cells,
   };
 }
 
@@ -82,86 +80,86 @@ export function runSimulation(
 }
 
 export function rain(state: ErosionState, { rainAmount, rainMode }: SimulationSettings) {
-  const { a, w, aMin, aMean } = state;
+  const { altitude, water, lowestAltitude, meanAltitude } = state;
   if (rainMode === 'uniform') {
-    const amount = rainAmount * aMean;
-    for (let i = 0; i < w.length; i++) {
-      w[i] += amount;
+    const amount = rainAmount * meanAltitude;
+    for (let i = 0; i < water.length; i++) {
+      water[i] += amount;
     }
     return;
   }
-  for (let i = 0; i < w.length; i++) {
-    w[i] += rainAmount * Math.max(0, a[i] - aMin);
+  for (let i = 0; i < water.length; i++) {
+    water[i] += rainAmount * Math.max(0, altitude[i] - lowestAltitude);
   }
 }
 
-export function flowStep(state: ErosionState, settings: SimulationSettings) {
-  const { n, a, w, s, dA, dW, dS } = state;
-  const kc = settings.capacity;
-  const kd = settings.deposition;
-  const ks = settings.softness;
-  const drop = new Float64Array(8);
+export function flowStep(
+  state: ErosionState,
+  { capacity, deposition, softness }: SimulationSettings,
+) {
+  const { size, altitude, water, sediment, altitudeChange, waterChange, sedimentChange } = state;
+  const weightedDrop = new Float64Array(8);
 
-  for (let y = 0; y < n; y++) {
-    for (let x = 0; x < n; x++) {
-      const i = x + y * n;
-      const surface = a[i] + w[i];
-      let sum = 0;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = x + y * size;
+      const surface = altitude[i] + water[i];
+      let dropSum = 0;
       let maxDrop = 0;
-      let lowestBed = a[i];
+      let lowestBed = altitude[i];
       for (let k = 0; k < 8; k++) {
-        drop[k] = 0;
+        weightedDrop[k] = 0;
         const nx = x + DX[k];
         const ny = y + DY[k];
-        if (nx < 0 || ny < 0 || nx >= n || ny >= n) {
+        if (nx < 0 || ny < 0 || nx >= size || ny >= size) {
           continue;
         }
-        const j = nx + ny * n;
-        const d = surface - (a[j] + w[j]);
-        if (d <= 0) {
+        const j = nx + ny * size;
+        const drop = surface - (altitude[j] + water[j]);
+        if (drop <= 0) {
           continue;
         }
-        drop[k] = d * WEIGHT[k];
-        sum += drop[k];
-        if (a[j] < lowestBed) {
-          lowestBed = a[j];
+        weightedDrop[k] = drop * WEIGHT[k];
+        dropSum += weightedDrop[k];
+        if (altitude[j] < lowestBed) {
+          lowestBed = altitude[j];
         }
-        if (d > maxDrop) {
-          maxDrop = d;
+        if (drop > maxDrop) {
+          maxDrop = drop;
         }
       }
 
-      const out = Math.min(w[i], maxDrop / 2);
-      if (out <= 0) {
-        const settled = kd * s[i];
-        dA[i] += settled;
-        dS[i] -= settled;
+      const outflow = Math.min(water[i], maxDrop / 2);
+      if (outflow <= 0) {
+        const settled = deposition * sediment[i];
+        altitudeChange[i] += settled;
+        sedimentChange[i] -= settled;
         continue;
       }
 
-      const capacity = kc * out;
+      const carryCapacity = capacity * outflow;
       let carried: number;
-      if (s[i] >= capacity) {
-        const excess = s[i] - capacity;
-        dA[i] += kd * excess;
-        dS[i] -= capacity + kd * excess;
-        carried = capacity;
+      if (sediment[i] >= carryCapacity) {
+        const excess = sediment[i] - carryCapacity;
+        altitudeChange[i] += deposition * excess;
+        sedimentChange[i] -= carryCapacity + deposition * excess;
+        carried = carryCapacity;
       } else {
-        const eroded = Math.min(ks * (capacity - s[i]), a[i] - lowestBed);
-        dA[i] -= eroded;
-        dS[i] -= s[i];
-        carried = s[i] + eroded;
+        const eroded = Math.min(softness * (carryCapacity - sediment[i]), altitude[i] - lowestBed);
+        altitudeChange[i] -= eroded;
+        sedimentChange[i] -= sediment[i];
+        carried = sediment[i] + eroded;
       }
 
-      dW[i] -= out;
+      waterChange[i] -= outflow;
       for (let k = 0; k < 8; k++) {
-        if (drop[k] === 0) {
+        if (weightedDrop[k] === 0) {
           continue;
         }
-        const j = x + DX[k] + (y + DY[k]) * n;
-        const share = drop[k] / sum;
-        dW[j] += out * share;
-        dS[j] += carried * share;
+        const j = x + DX[k] + (y + DY[k]) * size;
+        const share = weightedDrop[k] / dropSum;
+        waterChange[j] += outflow * share;
+        sedimentChange[j] += carried * share;
       }
     }
   }
@@ -171,29 +169,29 @@ export function applyStep(
   state: ErosionState,
   { capacity, evaporation, edges }: SimulationSettings,
 ) {
-  const { n, a, w, s, dA, dW, dS } = state;
+  const { size, altitude, water, sediment, altitudeChange, waterChange, sedimentChange } = state;
   const keep = 1 - evaporation;
-  for (let i = 0; i < a.length; i++) {
-    a[i] += dA[i];
-    w[i] = Math.max(0, w[i] + dW[i]) * keep;
-    s[i] = Math.max(0, s[i] + dS[i]);
+  for (let i = 0; i < altitude.length; i++) {
+    altitude[i] += altitudeChange[i];
+    water[i] = Math.max(0, water[i] + waterChange[i]) * keep;
+    sediment[i] = Math.max(0, sediment[i] + sedimentChange[i]);
 
-    const held = capacity * w[i];
-    if (s[i] > held) {
-      a[i] += s[i] - held;
-      s[i] = held;
+    const held = capacity * water[i];
+    if (sediment[i] > held) {
+      altitude[i] += sediment[i] - held;
+      sediment[i] = held;
     }
   }
-  dA.fill(0);
-  dW.fill(0);
-  dS.fill(0);
+  altitudeChange.fill(0);
+  waterChange.fill(0);
+  sedimentChange.fill(0);
 
   if (edges === 'drain') {
-    const last = n - 1;
-    for (let t = 0; t < n; t++) {
-      for (const i of [t, t + last * n, t * n, last + t * n]) {
-        w[i] = 0;
-        s[i] = 0;
+    const last = size - 1;
+    for (let t = 0; t < size; t++) {
+      for (const i of [t, t + last * size, t * size, last + t * size]) {
+        water[i] = 0;
+        sediment[i] = 0;
       }
     }
   }
@@ -204,57 +202,57 @@ export function thermalStep(
   { talusAngle, thermalRate }: SimulationSettings,
   cellSize: number,
 ) {
-  const { n, a, dA } = state;
+  const { size, altitude, altitudeChange } = state;
   const talus = Math.tan((talusAngle * Math.PI) / 180) * cellSize;
   const excess = new Float64Array(8);
 
-  for (let y = 0; y < n; y++) {
-    for (let x = 0; x < n; x++) {
-      const i = x + y * n;
-      let sum = 0;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = x + y * size;
+      let excessSum = 0;
       let maxExcess = 0;
       for (let k = 0; k < 8; k++) {
         excess[k] = 0;
         const nx = x + DX[k];
         const ny = y + DY[k];
-        if (nx < 0 || ny < 0 || nx >= n || ny >= n) {
+        if (nx < 0 || ny < 0 || nx >= size || ny >= size) {
           continue;
         }
-        const e = a[i] - a[nx + ny * n] - talus * DISTANCE[k];
-        if (e <= 0) {
+        const slopeExcess = altitude[i] - altitude[nx + ny * size] - talus * DISTANCE[k];
+        if (slopeExcess <= 0) {
           continue;
         }
-        excess[k] = e;
-        sum += e;
-        if (e > maxExcess) {
-          maxExcess = e;
+        excess[k] = slopeExcess;
+        excessSum += slopeExcess;
+        if (slopeExcess > maxExcess) {
+          maxExcess = slopeExcess;
         }
       }
-      if (sum === 0) {
+      if (excessSum === 0) {
         continue;
       }
 
       const moved = thermalRate * maxExcess;
-      dA[i] -= moved;
+      altitudeChange[i] -= moved;
       for (let k = 0; k < 8; k++) {
         if (excess[k] > 0) {
-          dA[x + DX[k] + (y + DY[k]) * n] += (moved * excess[k]) / sum;
+          altitudeChange[x + DX[k] + (y + DY[k]) * size] += (moved * excess[k]) / excessSum;
         }
       }
     }
   }
 
-  for (let i = 0; i < a.length; i++) {
-    a[i] += dA[i];
+  for (let i = 0; i < altitude.length; i++) {
+    altitude[i] += altitudeChange[i];
   }
-  dA.fill(0);
+  altitudeChange.fill(0);
 }
 
 export function settle(state: ErosionState) {
-  const { a, w, s } = state;
-  for (let i = 0; i < a.length; i++) {
-    a[i] += s[i];
+  const { altitude, water, sediment } = state;
+  for (let i = 0; i < altitude.length; i++) {
+    altitude[i] += sediment[i];
   }
-  s.fill(0);
-  w.fill(0);
+  sediment.fill(0);
+  water.fill(0);
 }

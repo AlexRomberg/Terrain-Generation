@@ -3,27 +3,27 @@ export interface Point {
   y: number;
 }
 
-export interface VoronoiResult {
+export interface Voronoi {
   points: Point[];
   lookup: Uint32Array;
 }
 
 export function calculateVoronoi(points: Point[], worldSize: number) {
-  const result: VoronoiResult = {
+  const voronoi: Voronoi = {
     points: points.map((point) => ({
       x: Math.round(point.x),
       y: Math.round(point.y),
     })),
     lookup: new Uint32Array(worldSize * worldSize),
   };
-  const allPoints = result.points.map((_, i) => i);
-  fillRegion(result, worldSize, allPoints, 0, worldSize - 1, 0, worldSize - 1);
+  const allPoints = voronoi.points.map((_, i) => i);
+  fillRegion(voronoi, worldSize, allPoints, 0, worldSize - 1, 0, worldSize - 1);
 
-  return result;
+  return voronoi;
 }
 
 function fillRegion(
-  voronoi: VoronoiResult,
+  voronoi: Voronoi,
   size: number,
   parentCandidatePoints: number[],
   fromX: number,
@@ -134,7 +134,7 @@ const VERTEX_TOLERANCE = 4;
 const EMPTY_CIRCLE_EPSILON = 1e-6;
 
 export function calculateVoronoiTopology(
-  voronoi: VoronoiResult,
+  voronoi: Voronoi,
   worldSize: number,
   mask?: ArrayLike<number>,
 ): VoronoiTopology {

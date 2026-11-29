@@ -1,13 +1,6 @@
-import {
-  FilterLayer,
-  numberParam,
-  ParameterValues,
-  ProgressReporter,
-  RenderContext,
-  scaleReport,
-  selectParam,
-} from '../layerDefinition';
-import { LayerImage, layerImage } from '../layerImage';
+import { FilterLayer, ProgressReporter, scaleReport } from '../layer';
+import { layerImage } from '../layerImage';
+import { numberParam, selectParam } from '../parameterSpec';
 import { downsample, upsampleBilinear } from '../hydraulicErosion/resample';
 import {
   createState,
@@ -48,58 +41,62 @@ const parameters = {
   thermalRate: numberParam('Thermal Rate (ct)', 0.05, 0, 0.5, 0.001),
 };
 
-type HydraulicSettings = ParameterValues<typeof parameters>;
+export class HydraulicErosion extends FilterLayer<typeof parameters> {
+  static readonly type = 'hydraulic-erosion';
+  static readonly label = 'Hydraulic Erosion';
+  static readonly parameters = parameters;
 
-export class HydraulicErosion implements FilterLayer<typeof parameters> {
-  readonly role = 'filter';
-  readonly type = 'hydraulic-erosion';
-  readonly name = 'Hydraulic Erosion';
-  readonly parameters = parameters;
-
-  render(source: LayerImage, settings: HydraulicSettings, { report }: RenderContext) {
-    return this.erode(source, settings, report).result;
+  render(report: ProgressReporter) {
+    return this.erode(report).eroded;
   }
 
-  renderLayers(source: LayerImage, settings: HydraulicSettings, { report }: RenderContext) {
-    const { size } = source;
-    const { water, sediment, delta, result } = this.erode(source, settings, report);
-    const n = Math.round(Math.sqrt(water.length));
+  override renderLayers(report: ProgressReporter) {
+    const { size } = this.source;
+    const { simulationSize, water, sediment, delta, eroded } = this.erode(report);
     const toElevation = (field: Float32Array) =>
       field.map((value) => value / ELEVATION_TO_MAP_HEIGHT);
 
     return [
-      layerImage('Water', size, toElevation(upsampleBilinear(water, n, size))),
-      layerImage('Sediment', size, toElevation(upsampleBilinear(sediment, n, size))),
+      layerImage('Water', size, toElevation(upsampleBilinear(water, simulationSize, size))),
+      layerImage('Sediment', size, toElevation(upsampleBilinear(sediment, simulationSize, size))),
       layerImage('Erosion Delta', size, toElevation(delta)),
-      result,
+      eroded,
     ];
   }
 
-  private erode(source: LayerImage, settings: HydraulicSettings, report: ProgressReporter) {
-    const { size, elevation } = source;
-    const n = Math.min(Number(settings.resolution), size);
-    const a = downsample(elevation, size, n).map((value) => value * ELEVATION_TO_MAP_HEIGHT);
-    const initial = a.slice();
-    const state = createState(a, n);
+  private erode(report: ProgressReporter) {
+    const { size, elevation, color } = this.source;
+    const simulationSize = Math.min(Number(this.params.resolution), size);
+    const altitude = downsample(elevation, size, simulationSize).map(
+      (value) => value * ELEVATION_TO_MAP_HEIGHT,
+    );
+    const initialAltitude = altitude.slice();
+    const state = createState(altitude, simulationSize);
 
-    runSimulation(state, settings, 1 / (n - 1), scaleReport(report, 0, SIMULATION_SHARE));
-    const water = state.w.slice();
-    const sediment = state.s.slice();
+    runSimulation(
+      state,
+      this.params,
+      1 / (simulationSize - 1),
+      scaleReport(report, 0, SIMULATION_SHARE),
+    );
+    const water = state.water.slice();
+    const sediment = state.sediment.slice();
     settle(state);
 
     const delta = upsampleBilinear(
-      state.a.map((value, i) => value - initial[i]),
-      n,
+      state.altitude.map((value, i) => value - initialAltitude[i]),
+      simulationSize,
       size,
     );
-    const eroded = elevation.map((value, i) => value + delta[i] / ELEVATION_TO_MAP_HEIGHT);
+    const erodedElevation = elevation.map((value, i) => value + delta[i] / ELEVATION_TO_MAP_HEIGHT);
     report(1);
 
     return {
+      simulationSize,
       water,
       sediment,
       delta,
-      result: layerImage('Hydraulic Erosion', size, eroded, source.color),
+      eroded: layerImage(HydraulicErosion.label, size, erodedElevation, color),
     };
   }
 }

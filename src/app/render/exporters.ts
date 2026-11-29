@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Mesh } from 'three';
 import { STLExporter } from 'three/addons/exporters/STLExporter.js';
-import { LayerImage } from '../models/layerImage';
+import { LayerImage, valueRange } from '../models/layerImage';
 import { ELEVATION_SCALE, TERRAIN_SIZE } from '../models/terrain';
 import { encodePng } from './png';
 
@@ -195,12 +195,7 @@ function fixed(value: number) {
 }
 
 function encodeHeightmap({ size, elevation }: LayerImage) {
-  let min = Infinity;
-  let max = -Infinity;
-  for (const value of elevation) {
-    min = Math.min(min, value);
-    max = Math.max(max, value);
-  }
+  const { min, max } = valueRange(elevation);
   const range = max - min || 1;
 
   return encodePng({
