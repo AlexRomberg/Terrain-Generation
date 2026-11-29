@@ -17,6 +17,8 @@ const THEME = {
     shadow: COLOR.STONE[800],
     shadowOpacity: 0.3,
     walls: COLOR.STONE[200],
+    hazeSky: 0x9fb0c4,
+    hazeStrength: 0.3,
   },
   dark: {
     background: COLOR.STONE[900],
@@ -24,6 +26,8 @@ const THEME = {
     shadow: 0x000000,
     shadowOpacity: 0.5,
     walls: COLOR.STONE[600],
+    hazeSky: 0x4a5566,
+    hazeStrength: 0.25,
   },
 };
 
