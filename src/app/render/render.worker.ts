@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 
 import { errorMessage } from '../models/errorMessage';
-import { ProgressReporter } from '../models/layer';
+import { Awaitable, ProgressReporter } from '../models/layer';
 import { buffersOf, LayerImage, zeroElevation } from '../models/layerImage';
 import { createLayer } from '../models/layerRegistry';
 import { StepSpec } from '../models/pipelineConfig';
@@ -45,11 +45,11 @@ async function runExport(image: LayerImage, format: ExportFormat) {
   }
 }
 
-function runPipeline(steps: StepSpec[], input?: LayerImage) {
+async function runPipeline(steps: StepSpec[], input?: LayerImage) {
   let source = input;
   for (const [index, spec] of steps.entries()) {
-    const result = attempt(index, () =>
-      zeroElevation(createLayer(spec, source).render(startReporter(index))),
+    const result = await attempt(index, async () =>
+      zeroElevation(await createLayer(spec, source).render(startReporter(index))),
     );
     if (!result) {
       return false;
@@ -61,9 +61,9 @@ function runPipeline(steps: StepSpec[], input?: LayerImage) {
   return true;
 }
 
-function runLayers(jobs: StepJob[]) {
+async function runLayers(jobs: StepJob[]) {
   for (const [index, { spec, input }] of jobs.entries()) {
-    const layers = attempt(index, () =>
+    const layers = await attempt(index, () =>
       createLayer(spec, input).renderLayers(startReporter(index)),
     );
     if (!layers) {
@@ -74,9 +74,9 @@ function runLayers(jobs: StepJob[]) {
   return true;
 }
 
-function attempt<T>(index: number, run: () => T): T | undefined {
+async function attempt<T>(index: number, run: () => Awaitable<T>): Promise<T | undefined> {
   try {
-    return run();
+    return await run();
   } catch (error) {
     post({ kind: RenderResponseKind.Error, index, message: errorMessage(error) });
     return undefined;

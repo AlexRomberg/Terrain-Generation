@@ -3,6 +3,7 @@ import { FractalNoise } from './baseLayers/fractalNoise';
 import { PerlinNoise } from './baseLayers/perlinNoise';
 import { Plane } from './baseLayers/plane';
 import { RiverNetwork } from './baseLayers/riverNetwork';
+import { SwissTerrain } from './baseLayers/swissTerrain';
 import { ColorFilter } from './filterLayers/colorFilter';
 import { FunctionFilter } from './filterLayers/functionFilter';
 import { HydraulicErosion } from './filterLayers/hydraulicErosion';
@@ -18,6 +19,7 @@ export const BASE_LAYER_TYPES = [
   PerlinNoise,
   DiamondSquare,
   RiverNetwork,
+  SwissTerrain,
 ] satisfies readonly BaseLayerType[];
 
 export const FILTER_LAYER_TYPES = [

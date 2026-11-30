@@ -3,6 +3,8 @@ import { ParameterSpecs, ParameterValueMap, ParameterValues } from './parameterS
 
 export type ProgressReporter = (fraction: number) => void;
 
+export type Awaitable<T> = T | Promise<T>;
+
 export function scaleReport(report: ProgressReporter, from: number, to: number): ProgressReporter {
   return (fraction) => report(from + (to - from) * fraction);
 }
@@ -17,10 +19,10 @@ export abstract class Layer<P extends ParameterSpecs = ParameterSpecs> {
     this.params = params as ParameterValues<P>;
   }
 
-  abstract render(report: ProgressReporter): LayerImage;
+  abstract render(report: ProgressReporter): Awaitable<LayerImage>;
 
-  renderLayers(report: ProgressReporter): LayerImage[] {
-    return [this.render(report)];
+  renderLayers(report: ProgressReporter): Awaitable<LayerImage[]> {
+    return Promise.resolve(this.render(report)).then((image) => [image]);
   }
 }
 
