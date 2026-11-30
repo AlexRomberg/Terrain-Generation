@@ -2,31 +2,53 @@ import { DiamondSquare } from './baseLayers/diamondSquare';
 import { FractalNoise } from './baseLayers/fractalNoise';
 import { PerlinNoise } from './baseLayers/perlinNoise';
 import { Plane } from './baseLayers/plane';
-import { RiverNetwork } from './baseLayers/riverNetworks';
+import { RiverNetwork } from './baseLayers/riverNetwork';
+import { SwissTerrain } from './baseLayers/swissTerrain';
 import { ColorFilter } from './filterLayers/colorFilter';
-import { ErosionFilter } from './filterLayers/erosionFilter';
 import { FunctionFilter } from './filterLayers/functionFilter';
 import { HydraulicErosion } from './filterLayers/hydraulicErosion';
-import { BaseLayer, FilterLayer, Layer } from './layerDefinition';
+import { StatelessErosion } from './filterLayers/statelessErosion';
+import { VegetationAwareColorFilter } from './filterLayers/vegetationAwareColorFilter';
+import { BaseLayerType, FilterLayerType, Layer } from './layer';
+import { LayerImage } from './layerImage';
+import type { StepSpec } from './pipelineConfig';
 
-const erosionFilter = new ErosionFilter();
+export const BASE_LAYER_TYPES = [
+  FractalNoise,
+  Plane,
+  PerlinNoise,
+  DiamondSquare,
+  RiverNetwork,
+  SwissTerrain,
+] satisfies readonly BaseLayerType[];
 
-export const BASE_LAYERS: readonly BaseLayer[] = [new FractalNoise(), new Plane(), new PerlinNoise(), new DiamondSquare(), new RiverNetwork()];
-export const FILTER_LAYERS: readonly FilterLayer[] = [new FunctionFilter(), erosionFilter, new HydraulicErosion(), new ColorFilter()];
-export const DEFAULT_FILTER_LAYERS: readonly FilterLayer[] = [/*erosionFilter*/];
+export const FILTER_LAYER_TYPES = [
+  FunctionFilter,
+  StatelessErosion,
+  HydraulicErosion,
+  ColorFilter,
+  VegetationAwareColorFilter,
+] satisfies readonly FilterLayerType[];
 
-const LAYERS = new Map<string, Layer>([...BASE_LAYERS, ...FILTER_LAYERS].map((layer) => [layer.type, layer]));
-
-export function findLayer(type: string) {
-  return LAYERS.get(type);
+export function findBaseLayerType(type: string): BaseLayerType | undefined {
+  return BASE_LAYER_TYPES.find((layerType) => layerType.type === type);
 }
 
-export function findBaseLayer(type: string) {
-  const layer = LAYERS.get(type);
-  return layer?.role === 'base' ? layer : undefined;
+export function findFilterLayerType(type: string): FilterLayerType | undefined {
+  return FILTER_LAYER_TYPES.find((layerType) => layerType.type === type);
 }
 
-export function findFilterLayer(type: string) {
-  const layer = LAYERS.get(type);
-  return layer?.role === 'filter' ? layer : undefined;
+export function createLayer({ type, params, seed }: StepSpec, source?: LayerImage): Layer {
+  const BaseLayerClass = findBaseLayerType(type);
+  if (BaseLayerClass) {
+    return new BaseLayerClass(params, seed);
+  }
+  const FilterLayerClass = findFilterLayerType(type);
+  if (!FilterLayerClass) {
+    throw new Error(`Unknown layer type "${type}"`);
+  }
+  if (!source) {
+    throw new Error(`${FilterLayerClass.label} needs an input layer`);
+  }
+  return new FilterLayerClass(params, seed, source);
 }

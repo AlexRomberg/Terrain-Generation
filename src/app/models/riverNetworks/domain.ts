@@ -1,5 +1,5 @@
 import Srand, { SrandInstance } from 'seeded-rand';
-import { Point } from '../common';
+import { Point } from '../voronoi';
 
 export interface RiverMouth extends Point {
   priority: number;
@@ -21,10 +21,14 @@ export interface DomainSettings {
 }
 
 export function createDomain(size: number, settings: DomainSettings, seed: number): Domain {
-  const rnd = new Srand(seed);
+  const random = new Srand(seed);
   const land = new Uint8Array(size * size).fill(1);
   const coastDistance = borderDistance(size);
-  const mouths = assignPriorities(placeMouths(size, settings, rnd), settings.maxPriority, rnd);
+  const mouths = assignPriorities(
+    placeMouths(size, settings, random),
+    settings.maxPriority,
+    random,
+  );
   return { size, land, coastDistance, mouths };
 }
 
@@ -38,7 +42,7 @@ function borderDistance(size: number) {
   return distance;
 }
 
-function placeMouths(size: number, settings: DomainSettings, rnd: SrandInstance) {
+function placeMouths(size: number, settings: DomainSettings, random: SrandInstance) {
   const edgeLength = Math.max(0, size - 1 - 2 * settings.cornerMargin);
   const perimeter = 4 * edgeLength;
   const count = Math.min(settings.mouthCount, Math.floor(perimeter / settings.mouthSpacing));
@@ -47,14 +51,21 @@ function placeMouths(size: number, settings: DomainSettings, rnd: SrandInstance)
   }
 
   const slot = perimeter / count;
-  const offset = rnd.random() * slot;
+  const offset = random.random() * slot;
   const spacingSquared = settings.mouthSpacing * settings.mouthSpacing;
   const mouths: Omit<RiverMouth, 'priority'>[] = [];
 
   for (let i = 0; i < count; i++) {
-    const jitter = settings.mouthSpacing / 2 + rnd.random() * (slot - settings.mouthSpacing);
-    const mouth = pointOnBorder((offset + i * slot + jitter) % perimeter, edgeLength, size, settings.cornerMargin);
-    if (mouths.every((other) => (other.x - mouth.x) ** 2 + (other.y - mouth.y) ** 2 >= spacingSquared)) {
+    const jitter = settings.mouthSpacing / 2 + random.random() * (slot - settings.mouthSpacing);
+    const mouth = pointOnBorder(
+      (offset + i * slot + jitter) % perimeter,
+      edgeLength,
+      size,
+      settings.cornerMargin,
+    );
+    if (
+      mouths.every((other) => (other.x - mouth.x) ** 2 + (other.y - mouth.y) ** 2 >= spacingSquared)
+    ) {
       mouths.push(mouth);
     }
   }
@@ -79,17 +90,23 @@ function pointOnBorder(position: number, edgeLength: number, size: number, margi
   }
 }
 
-function assignPriorities(mouths: Omit<RiverMouth, 'priority'>[], maxPriority: number, rnd: SrandInstance): RiverMouth[] {
+function assignPriorities(
+  mouths: Omit<RiverMouth, 'priority'>[],
+  maxPriority: number,
+  random: SrandInstance,
+): RiverMouth[] {
   const priorities = mouths.map((_, rank) =>
     Math.max(1, maxPriority - Math.floor((rank * maxPriority) / mouths.length)),
   );
   for (let i = priorities.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd.random() * (i + 1));
+    const j = Math.floor(random.random() * (i + 1));
     [priorities[i], priorities[j]] = [priorities[j], priorities[i]];
   }
 
   if (mouths.length >= 2) {
-    const order = priorities.map((_, i) => i).sort((a, b) => priorities[b] - priorities[a] || a - b);
+    const order = priorities
+      .map((_, i) => i)
+      .sort((a, b) => priorities[b] - priorities[a] || a - b);
     const largest = mouths[order[0]];
     let farthest = order[1];
     let farthestDistance = -1;

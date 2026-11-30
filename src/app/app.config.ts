@@ -1,7 +1,12 @@
-import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
-import { provideRouter } from '@angular/router';
-import { routes } from './app.routes';
+import {
+  ApplicationConfig,
+  inject,
+  provideAppInitializer,
+  provideBrowserGlobalErrorListeners,
+} from '@angular/core';
+import { fromShareParams } from './models/shareLink';
 import { ExportService } from './services/export.service';
+import { LayerState } from './services/layer-state.service';
 
 declare global {
   interface Window {
@@ -14,7 +19,13 @@ declare global {
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes),
+    provideAppInitializer(() => {
+      const shared = fromShareParams(new URLSearchParams(location.search));
+      if (shared) {
+        inject(LayerState).restore(shared);
+        history.replaceState(null, '', location.pathname);
+      }
+    }),
     provideAppInitializer(() => {
       const exporter = inject(ExportService);
       window.layers = () => exporter.layers();

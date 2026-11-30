@@ -1,3 +1,4 @@
+import { MathUtils } from 'three';
 import { RiverNode } from './graph';
 import { Hydrology } from './hydrology';
 
@@ -12,11 +13,35 @@ export interface RosgenClass {
   profile: Profile;
 }
 
-const V_PROFILE: Profile = [[-1, 0], [0, 1], [1, 0]];
-const TRAPEZOID_PROFILE: Profile = [[-1, 0], [-0.5, 1], [0.5, 1], [1, 0]];
-const ASYMMETRIC_PROFILE: Profile = [[-1, 0], [-0.4, 0.5], [0.5, 1], [1, 0]];
-const U_PROFILE: Profile = [[-1, 0], [-0.8, 1], [0.8, 1], [1, 0]];
-const FLAT_PROFILE: Profile = [[-1, 0], [-0.9, 1], [0.9, 1], [1, 0]];
+const V_PROFILE: Profile = [
+  [-1, 0],
+  [0, 1],
+  [1, 0],
+];
+const TRAPEZOID_PROFILE: Profile = [
+  [-1, 0],
+  [-0.5, 1],
+  [0.5, 1],
+  [1, 0],
+];
+const ASYMMETRIC_PROFILE: Profile = [
+  [-1, 0],
+  [-0.4, 0.5],
+  [0.5, 1],
+  [1, 0],
+];
+const U_PROFILE: Profile = [
+  [-1, 0],
+  [-0.8, 1],
+  [0.8, 1],
+  [1, 0],
+];
+const FLAT_PROFILE: Profile = [
+  [-1, 0],
+  [-0.9, 1],
+  [0.9, 1],
+  [1, 0],
+];
 
 export const ROSGEN_CLASSES: Record<RosgenType, RosgenClass> = {
   A: { widthFactor: 0.6, depthFactor: 1.3, meander: 1.1, profile: V_PROFILE },
@@ -28,7 +53,7 @@ export const ROSGEN_CLASSES: Record<RosgenType, RosgenClass> = {
 };
 
 export function profileDepth(profile: Profile, across: number) {
-  const x = Math.min(1, Math.max(-1, across));
+  const x = MathUtils.clamp(across, -1, 1);
   for (let i = 1; i < profile.length; i++) {
     const [toX, toValue] = profile[i];
     if (x <= toX) {
@@ -61,7 +86,11 @@ export interface ClassificationSettings {
   edgeLengthMeters: number;
 }
 
-export function classifyRivers(nodes: RiverNode[], hydrology: Hydrology, settings: ClassificationSettings): Classification {
+export function classifyRivers(
+  nodes: RiverNode[],
+  hydrology: Hydrology,
+  settings: ClassificationSettings,
+): Classification {
   const count = nodes.length;
   const type: RosgenType[] = new Array(count);
   const slope = new Float64Array(count);
@@ -75,7 +104,11 @@ export function classifyRivers(nodes: RiverNode[], hydrology: Hydrology, setting
       const parent = nodes[node.parent];
       slope[node.id] = (node.z - parent.z) / settings.edgeLengthMeters;
       distanceToMouth[node.id] = distanceToMouth[parent.id] + settings.edgeLengthMeters;
-      type[node.id] = edgeType(slope[node.id], distanceToMouth[parent.id] < braidedDistance, hydrology.flow[node.id]);
+      type[node.id] = edgeType(
+        slope[node.id],
+        distanceToMouth[parent.id] < braidedDistance,
+        hydrology.flow[node.id],
+      );
     }
   }
 
@@ -84,12 +117,15 @@ export function classifyRivers(nodes: RiverNode[], hydrology: Hydrology, setting
       continue;
     }
     const mainChild = node.children.reduce<number | undefined>(
-      (best, child) => (best === undefined || hydrology.flow[child] > hydrology.flow[best] ? child : best),
+      (best, child) =>
+        best === undefined || hydrology.flow[child] > hydrology.flow[best] ? child : best,
       undefined,
     );
     slope[node.id] = mainChild === undefined ? 0 : slope[mainChild];
     type[node.id] =
-      hydrology.flow[node.id] > DELTA_MIN_FLOW ? 'delta' : edgeType(slope[node.id], true, hydrology.flow[node.id]);
+      hydrology.flow[node.id] > DELTA_MIN_FLOW
+        ? 'delta'
+        : edgeType(slope[node.id], true, hydrology.flow[node.id]);
   }
 
   for (const node of nodes) {

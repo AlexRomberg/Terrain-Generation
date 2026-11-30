@@ -1,3 +1,4 @@
+import { MathUtils } from 'three';
 export class SpatialGrid<T> {
   readonly bucketsPerSide: number;
   private readonly buckets: T[][];
@@ -50,7 +51,7 @@ export class SpatialGrid<T> {
 
   private bucketOf(coordinate: number) {
     const bucket = Math.floor(coordinate / this.bucketSize);
-    return Math.min(Math.max(bucket, 0), this.bucketsPerSide - 1);
+    return MathUtils.clamp(bucket, 0, this.bucketsPerSide - 1);
   }
 
   private bucketIndex(bucketX: number, bucketY: number) {

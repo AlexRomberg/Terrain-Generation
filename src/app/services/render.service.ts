@@ -52,7 +52,9 @@ export class RenderService {
   readonly error = signal<string | undefined>(undefined);
   private readonly draftSteps = computed(() => pipelineSteps(this.state.snapshot()));
   readonly isDirty = computed(
-    () => finalKey(this.draftSteps()) !== finalKey(this.rendered()?.steps.map((step) => step.spec) ?? []),
+    () =>
+      finalKey(this.draftSteps()) !==
+      finalKey(this.rendered()?.steps.map((step) => step.spec) ?? []),
   );
   readonly needsRender = computed(() => this.isDirty() || !this.rendered()?.complete);
 
@@ -132,13 +134,18 @@ export class RenderService {
     return layers;
   }
 
-  private runPipeline(steps: StepSpec[], start: number, end: number, results: (LayerImage | undefined)[]) {
+  private runPipeline(
+    steps: StepSpec[],
+    start: number,
+    end: number,
+    results: (LayerImage | undefined)[],
+  ) {
     const remaining = steps.slice(start, end + 1);
     return this.runForeground({
       request: { kind: RenderRequestKind.Pipeline, steps: remaining, input: results[start - 1] },
       count: steps.length,
       offset: start,
-      label: (index) => remaining[index].name,
+      label: (index) => remaining[index].label,
       onResult: (message) => {
         if (message.kind === RenderResponseKind.Step) {
           results[start + message.index] = message.result;
@@ -163,7 +170,12 @@ export class RenderService {
         request,
         (message) => {
           if (message.kind === RenderResponseKind.Progress) {
-            this.progress.set({ label: label(message.index), index: offset + message.index, count, fraction: message.fraction });
+            this.progress.set({
+              label: label(message.index),
+              index: offset + message.index,
+              count,
+              fraction: message.fraction,
+            });
           } else {
             onResult(message);
           }
@@ -173,7 +185,9 @@ export class RenderService {
       return true;
     } catch (error) {
       if (!job.signal.aborted) {
-        this.error.set(error instanceof WorkerError ? `${label(error.index)}: ${error.message}` : String(error));
+        this.error.set(
+          error instanceof WorkerError ? `${label(error.index)}: ${error.message}` : String(error),
+        );
       }
       return false;
     } finally {

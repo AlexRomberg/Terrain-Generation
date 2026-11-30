@@ -1,5 +1,11 @@
 import { Component, computed, inject } from '@angular/core';
-import { LucideCheck, LucideLoaderCircle, LucidePlay, LucideTriangleAlert, LucideX } from '@lucide/angular';
+import {
+  LucideCheck,
+  LucideLoaderCircle,
+  LucidePlay,
+  LucideTriangleAlert,
+  LucideX,
+} from '@lucide/angular';
 import { RenderService } from '../../services/render.service';
 
 @Component({

@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Mesh } from 'three';
 import { STLExporter } from 'three/addons/exporters/STLExporter.js';
-import { LayerImage } from '../models/layerImage';
+import { LayerImage, valueRange } from '../models/layerImage';
 import { ELEVATION_SCALE, TERRAIN_SIZE } from '../models/terrain';
 import { encodePng } from './png';
 
@@ -54,11 +54,18 @@ function buildMesh(image: LayerImage, withColor: boolean): TerrainMesh {
       const vertex = j * resolution + i;
       const source = sourceIndex(i, j);
       positions.set(
-        [coordinate(i), BASE_THICKNESS + elevation[source] * ELEVATION_SCALE * MODEL_SCALE, coordinate(j)],
+        [
+          coordinate(i),
+          BASE_THICKNESS + elevation[source] * ELEVATION_SCALE * MODEL_SCALE,
+          coordinate(j),
+        ],
         vertex * 3,
       );
       if (colors && color) {
-        colors.set([color[source * 3] / 255, color[source * 3 + 1] / 255, color[source * 3 + 2] / 255], vertex * 3);
+        colors.set(
+          [color[source * 3] / 255, color[source * 3 + 1] / 255, color[source * 3 + 2] / 255],
+          vertex * 3,
+        );
       }
     }
   }
@@ -117,7 +124,12 @@ function perimeterOf(resolution: number) {
   return perimeter;
 }
 
-function normalOf(positions: Float32Array, a: number, b: number, c: number): [number, number, number] {
+function normalOf(
+  positions: Float32Array,
+  a: number,
+  b: number,
+  c: number,
+): [number, number, number] {
   const ux = positions[b * 3] - positions[a * 3];
   const uy = positions[b * 3 + 1] - positions[a * 3 + 1];
   const uz = positions[b * 3 + 2] - positions[a * 3 + 2];
@@ -183,12 +195,7 @@ function fixed(value: number) {
 }
 
 function encodeHeightmap({ size, elevation }: LayerImage) {
-  let min = Infinity;
-  let max = -Infinity;
-  for (const value of elevation) {
-    min = Math.min(min, value);
-    max = Math.max(max, value);
-  }
+  const { min, max } = valueRange(elevation);
   const range = max - min || 1;
 
   return encodePng({

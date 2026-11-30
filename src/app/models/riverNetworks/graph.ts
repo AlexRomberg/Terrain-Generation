@@ -1,6 +1,6 @@
 import Srand, { SrandInstance } from 'seeded-rand';
-import { Point } from '../common';
-import { ProgressReporter } from '../layerDefinition';
+import { Point } from '../voronoi';
+import { ProgressReporter } from '../layer';
 import { SpatialGrid } from '../spatialGrid';
 import { Domain } from './domain';
 import { distanceToSegment, segmentDistance } from './geometry';
@@ -74,11 +74,12 @@ class NetworkGrowth {
   constructor(
     private readonly domain: Domain,
     private readonly settings: GrowthSettings,
-    private readonly rnd: SrandInstance,
+    private readonly random: SrandInstance,
   ) {
     this.nodeGrid = new SpatialGrid(domain.size, settings.edgeLength);
     this.edgeGrid = new SpatialGrid(domain.size, settings.edgeLength);
-    this.edgeQueryRadius = settings.clearance * clearanceFactor(settings.maxPriority) + settings.edgeLength;
+    this.edgeQueryRadius =
+      settings.clearance * clearanceFactor(settings.maxPriority) + settings.edgeLength;
     this.probabilities = normalizedProbabilities(settings);
 
     domain.mouths.forEach((mouth, tree) => {
@@ -123,7 +124,8 @@ class NetworkGrowth {
       if (
         !current ||
         node.priority > current.priority ||
-        (node.priority === current.priority && (node.z < current.z || (node.z === current.z && node.id < current.id)))
+        (node.priority === current.priority &&
+          (node.z < current.z || (node.z === current.z && node.id < current.id)))
       ) {
         best = i;
       }
@@ -142,7 +144,7 @@ class NetworkGrowth {
     }
 
     if (priority <= 1) {
-      const count = 1 + Math.floor(this.rnd.random() * FILLING_MAX_CHILDREN);
+      const count = 1 + Math.floor(this.random.random() * FILLING_MAX_CHILDREN);
       const sector = (2 * FILLING_SPREAD) / count;
       return Array.from({ length: count }, (_, i) => ({
         priority: 1,
@@ -151,7 +153,7 @@ class NetworkGrowth {
       }));
     }
 
-    const roll = this.rnd.random();
+    const roll = this.random.random();
     if (roll < this.probabilities.continuation) {
       return [{ priority, minAngle: -CONTINUATION_SPREAD, maxAngle: CONTINUATION_SPREAD }];
     }
@@ -162,9 +164,11 @@ class NetworkGrowth {
       ];
     }
 
-    const side = this.rnd.random() < 0.5 ? 1 : -1;
-    const minorPriority = 1 + Math.floor(this.rnd.random() * (priority - 1));
-    const minorAngles = [side * ASYMMETRIC_MINOR_MIN, side * ASYMMETRIC_MINOR_MAX].sort((a, b) => a - b);
+    const side = this.random.random() < 0.5 ? 1 : -1;
+    const minorPriority = 1 + Math.floor(this.random.random() * (priority - 1));
+    const minorAngles = [side * ASYMMETRIC_MINOR_MIN, side * ASYMMETRIC_MINOR_MAX].sort(
+      (a, b) => a - b,
+    );
     return [
       { priority, minAngle: -ASYMMETRIC_MAIN_SPREAD, maxAngle: ASYMMETRIC_MAIN_SPREAD },
       { priority: minorPriority, minAngle: minorAngles[0], maxAngle: minorAngles[1] },
@@ -174,7 +178,7 @@ class NetworkGrowth {
   private placeChild(node: RiverNode, spec: ChildSpec) {
     const attempts = spec.minAngle === spec.maxAngle ? 1 : CHILD_ATTEMPTS;
     for (let attempt = 0; attempt < attempts; attempt++) {
-      const angle = spec.minAngle + this.rnd.random() * (spec.maxAngle - spec.minAngle);
+      const angle = spec.minAngle + this.random.random() * (spec.maxAngle - spec.minAngle);
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
       const direction = {
@@ -183,7 +187,9 @@ class NetworkGrowth {
       };
       const x = node.x + direction.x * this.settings.edgeLength;
       const y = node.y + direction.y * this.settings.edgeLength;
-      const z = node.z + this.settings.riverSlope(x, y) * this.settings.edgeLength * this.settings.metersPerPixel;
+      const z =
+        node.z +
+        this.settings.riverSlope(x, y) * this.settings.edgeLength * this.settings.metersPerPixel;
 
       if (this.isValid(node, { x, y }, z, spec.priority)) {
         return this.addNode(x, y, z, spec.priority, node.id, node.tree, direction);
@@ -235,21 +241,49 @@ class NetworkGrowth {
     return !tooSteep;
   }
 
-  private addNode(x: number, y: number, z: number, priority: number, parent: number, tree: number, direction: Point) {
-    const node: RiverNode = { id: this.nodes.length, x, y, z, priority, strahler: 1, parent, children: [], tree, direction };
+  private addNode(
+    x: number,
+    y: number,
+    z: number,
+    priority: number,
+    parent: number,
+    tree: number,
+    direction: Point,
+  ) {
+    const node: RiverNode = {
+      id: this.nodes.length,
+      x,
+      y,
+      z,
+      priority,
+      strahler: 1,
+      parent,
+      children: [],
+      tree,
+      direction,
+    };
     this.nodes.push(node);
     this.nodeGrid.insert(x, y, node.id);
 
     if (parent >= 0) {
       const from = this.nodes[parent];
       from.children.push(node.id);
-      this.edgeGrid.insert((from.x + x) / 2, (from.y + y) / 2, { from: parent, to: node.id, priority });
+      this.edgeGrid.insert((from.x + x) / 2, (from.y + y) / 2, {
+        from: parent,
+        to: node.id,
+        priority,
+      });
     }
     return node;
   }
 }
 
-export function growRiverNetwork(domain: Domain, settings: GrowthSettings, seed: number, report: ProgressReporter) {
+export function growRiverNetwork(
+  domain: Domain,
+  settings: GrowthSettings,
+  seed: number,
+  report: ProgressReporter,
+) {
   return new NetworkGrowth(domain, settings, new Srand(seed)).run(report);
 }
 
@@ -275,7 +309,11 @@ function clearanceFactor(priority: number) {
   return 1 + CLEARANCE_GROWTH_PER_PRIORITY * (priority - 1);
 }
 
-function normalizedProbabilities({ pContinue, pSymmetric, pAsymmetric }: GrowthSettings): Probabilities {
+function normalizedProbabilities({
+  pContinue,
+  pSymmetric,
+  pAsymmetric,
+}: GrowthSettings): Probabilities {
   const total = pContinue + pSymmetric + pAsymmetric;
   if (total <= 0) {
     return { continuation: 1, symmetric: 0 };

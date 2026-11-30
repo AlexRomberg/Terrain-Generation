@@ -1,5 +1,6 @@
+import { MathUtils } from 'three';
 import Srand, { SrandInstance } from 'seeded-rand';
-import { Point } from '../common';
+import { Point } from '../voronoi';
 import { channelSize, Classification, ROSGEN_CLASSES, RosgenType } from './classifications';
 import { closestPointOnSegment, isInsidePolygon } from './geometry';
 import { RiverNode } from './graph';
@@ -53,18 +54,29 @@ export function buildRiverPaths(
   settings: RiverPathSettings,
   seed: number,
 ): RiverPath[] {
-  const rnd = new Srand(seed);
-  const crossings = nodes.map((node) => (node.parent >= 0 ? crossingPoint(node, nodes[node.parent], hydrology) : undefined));
+  const random = new Srand(seed);
+  const crossings = nodes.map((node) =>
+    node.parent >= 0 ? crossingPoint(node, nodes[node.parent], hydrology) : undefined,
+  );
   const paths: RiverPath[] = [];
 
   for (const node of nodes) {
     const polygon = hydrology.cells[node.id].vertices.map((index) => hydrology.vertices[index]);
     for (const piece of cellPieces(node, crossings, hydrology, classification, settings)) {
       const flow = flowFromArea(piece.area);
-      const amplitude = Math.min(MAX_MEANDER_OFFSET, settings.meander * ROSGEN_CLASSES[piece.type].meander * MEANDER_SCALE);
+      const amplitude = Math.min(
+        MAX_MEANDER_OFFSET,
+        settings.meander * ROSGEN_CLASSES[piece.type].meander * MEANDER_SCALE,
+      );
       paths.push({
         cell: piece.cell,
-        points: meander(piece.points, amplitude, SUBDIVISION_EDGES * settings.edgeLength, polygon, rnd),
+        points: meander(
+          piece.points,
+          amplitude,
+          SUBDIVISION_EDGES * settings.edgeLength,
+          polygon,
+          random,
+        ),
         flow,
         type: piece.type,
         ...channelSize(flow, piece.type),
@@ -78,11 +90,16 @@ export function buildRiverPaths(
 function crossingPoint(child: RiverNode, parent: RiverNode, hydrology: Hydrology): PathPoint {
   const middle = { x: (child.x + parent.x) / 2, y: (child.y + parent.y) / 2 };
   const z = (child.z + parent.z) / 2;
-  const edge = hydrology.cells[child.id].edges.find((candidate) => candidate.kind === 'river' && candidate.neighbour === parent.id);
+  const edge = hydrology.cells[child.id].edges.find(
+    (candidate) => candidate.kind === 'river' && candidate.neighbour === parent.id,
+  );
   if (!edge) {
     return { ...middle, z };
   }
-  return { ...closestPointOnSegment(middle, hydrology.vertices[edge.from], hydrology.vertices[edge.to]), z };
+  return {
+    ...closestPointOnSegment(middle, hydrology.vertices[edge.from], hydrology.vertices[edge.to]),
+    z,
+  };
 }
 
 function cellPieces(
@@ -98,7 +115,16 @@ function cellPieces(
   const ownType = classification.type[node.id];
 
   if (node.children.length === 0) {
-    return isMouth ? [] : [{ cell: node.id, points: [center, outlet], area: hydrology.drainageArea[node.id], type: ownType }];
+    return isMouth
+      ? []
+      : [
+          {
+            cell: node.id,
+            points: [center, outlet],
+            area: hydrology.drainageArea[node.id],
+            type: ownType,
+          },
+        ];
   }
 
   const entries = node.children.map((child) => ({ child, point: crossings[child]! }));
@@ -124,7 +150,13 @@ function cellPieces(
     const tributaryArea = hydrology.drainageArea[tributary.child];
     const ratio = Math.min(1, flowFromArea(tributaryArea) / flowFromArea(trunkArea));
     const angle = PERPENDICULAR_JUNCTION - (PERPENDICULAR_JUNCTION - EQUAL_FLOW_JUNCTION) * ratio;
-    const junction = findJunction(samples, tributary.point, angle, lastJunction, MIN_TRIBUTARY_EDGES * settings.edgeLength);
+    const junction = findJunction(
+      samples,
+      tributary.point,
+      angle,
+      lastJunction,
+      MIN_TRIBUTARY_EDGES * settings.edgeLength,
+    );
 
     junctions.push({ arclength: junction.arclength, area: tributaryArea });
     pieces.push({
@@ -138,7 +170,9 @@ function cellPieces(
   }
 
   const nodeArclength = isMouth ? Math.max(lastJunction, total / 2) : lengths[1];
-  const splits = [...new Set([0, ...junctions.map((junction) => junction.arclength), nodeArclength, total])]
+  const splits = [
+    ...new Set([0, ...junctions.map((junction) => junction.arclength), nodeArclength, total]),
+  ]
     .filter((arclength) => arclength >= 0 && arclength <= total)
     .sort((a, b) => a - b);
 
@@ -167,7 +201,9 @@ function cellPieces(
 function cumulativeLengths(points: PathPoint[]) {
   const lengths = [0];
   for (let i = 1; i < points.length; i++) {
-    lengths.push(lengths[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y));
+    lengths.push(
+      lengths[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y),
+    );
   }
   return lengths;
 }
@@ -176,7 +212,7 @@ function pointAt(points: PathPoint[], lengths: number[], arclength: number): Pat
   for (let i = 1; i < points.length; i++) {
     if (arclength <= lengths[i] || i === points.length - 1) {
       const span = lengths[i] - lengths[i - 1];
-      const t = span > 0 ? Math.min(1, Math.max(0, (arclength - lengths[i - 1]) / span)) : 0;
+      const t = span > 0 ? MathUtils.clamp((arclength - lengths[i - 1]) / span, 0, 1) : 0;
       const a = points[i - 1];
       const b = points[i];
       return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t };
@@ -196,22 +232,38 @@ function sampleTrunk(points: PathPoint[], lengths: number[], edgeLength: number)
   const samples: TrunkSample[] = [];
   for (let i = 0; i <= count; i++) {
     const arclength = (i / count) * total;
-    const segment = Math.max(1, lengths.findIndex((length) => length >= arclength - EPSILON));
+    const segment = Math.max(
+      1,
+      lengths.findIndex((length) => length >= arclength - EPSILON),
+    );
     const a = points[segment - 1];
     const b = points[segment];
     const span = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    samples.push({ ...pointAt(points, lengths, arclength), arclength, tangent: { x: (b.x - a.x) / span, y: (b.y - a.y) / span } });
+    samples.push({
+      ...pointAt(points, lengths, arclength),
+      arclength,
+      tangent: { x: (b.x - a.x) / span, y: (b.y - a.y) / span },
+    });
   }
   return samples;
 }
 
 function nearestSample(samples: TrunkSample[], point: Point) {
   return samples.reduce((best, sample) =>
-    (sample.x - point.x) ** 2 + (sample.y - point.y) ** 2 < (best.x - point.x) ** 2 + (best.y - point.y) ** 2 ? sample : best,
+    (sample.x - point.x) ** 2 + (sample.y - point.y) ** 2 <
+    (best.x - point.x) ** 2 + (best.y - point.y) ** 2
+      ? sample
+      : best,
   );
 }
 
-function findJunction(samples: TrunkSample[], entry: PathPoint, angle: number, after: number, minDistance: number) {
+function findJunction(
+  samples: TrunkSample[],
+  entry: PathPoint,
+  angle: number,
+  after: number,
+  minDistance: number,
+) {
   let best: TrunkSample | undefined;
   let bestError = Number.POSITIVE_INFINITY;
   for (const sample of samples) {
@@ -224,7 +276,9 @@ function findJunction(samples: TrunkSample[], entry: PathPoint, angle: number, a
     if (distance < minDistance) {
       continue;
     }
-    const meeting = Math.acos(Math.min(1, Math.max(-1, (dx * sample.tangent.x + dy * sample.tangent.y) / distance)));
+    const meeting = Math.acos(
+      MathUtils.clamp((dx * sample.tangent.x + dy * sample.tangent.y) / distance, -1, 1),
+    );
     const error = Math.abs(meeting - angle);
     if (error < bestError) {
       best = sample;
@@ -234,7 +288,13 @@ function findJunction(samples: TrunkSample[], entry: PathPoint, angle: number, a
   return best ?? samples[samples.length - 1];
 }
 
-function meander(points: PathPoint[], amplitude: number, maxSegment: number, polygon: Point[], rnd: SrandInstance) {
+function meander(
+  points: PathPoint[],
+  amplitude: number,
+  maxSegment: number,
+  polygon: Point[],
+  random: SrandInstance,
+) {
   const result: PathPoint[] = [points[0]];
   const subdivide = (a: PathPoint, b: PathPoint) => {
     const dx = b.x - a.x;
@@ -245,10 +305,14 @@ function meander(points: PathPoint[], amplitude: number, maxSegment: number, pol
       return;
     }
 
-    let offset = (rnd.random() * 2 - 1) * amplitude * length;
+    let offset = (random.random() * 2 - 1) * amplitude * length;
     let middle: PathPoint = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 };
     for (let attempt = 0; attempt <= MEANDER_RETRIES; attempt++) {
-      const candidate = { ...middle, x: middle.x - (dy / length) * offset, y: middle.y + (dx / length) * offset };
+      const candidate = {
+        ...middle,
+        x: middle.x - (dy / length) * offset,
+        y: middle.y + (dx / length) * offset,
+      };
       if (isInsidePolygon(candidate, polygon)) {
         middle = candidate;
         break;

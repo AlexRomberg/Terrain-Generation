@@ -1,5 +1,6 @@
-import { Layer, normalizeParams, ParameterValueMap } from './layerDefinition';
-import { BASE_LAYERS, findBaseLayer, findFilterLayer } from './layerRegistry';
+import { LayerType } from './layer';
+import { BASE_LAYER_TYPES, findBaseLayerType, findFilterLayerType } from './layerRegistry';
+import { normalizeParams, ParameterValueMap } from './parameterSpec';
 
 export interface LayerConfig {
   type: string;
@@ -20,21 +21,23 @@ export interface PipelineConfig {
 export interface StepSpec {
   id: string;
   key: string;
-  name: string;
+  label: string;
   type: string;
   params: ParameterValueMap;
   seed: number;
 }
 
 export function pipelineSteps(config: PipelineConfig): StepSpec[] {
-  const base = findBaseLayer(config.base.type) ?? BASE_LAYERS[0];
+  const base = findBaseLayerType(config.base.type) ?? BASE_LAYER_TYPES[0];
   const lineage: unknown[] = [];
   const steps = [createStep(`base:${base.type}`, base, config.base.params, config.seed, lineage)];
 
   config.filters.forEach((filter, index) => {
-    const definition = findFilterLayer(filter.type);
-    if (definition && filter.enabled) {
-      steps.push(createStep(`filter:${filter.id ?? index}`, definition, filter.params, config.seed, lineage));
+    const layerType = findFilterLayerType(filter.type);
+    if (layerType && filter.enabled) {
+      steps.push(
+        createStep(`filter:${filter.id ?? index}`, layerType, filter.params, config.seed, lineage),
+      );
     }
   });
 
@@ -47,15 +50,22 @@ export function finalKey(steps: readonly StepSpec[]) {
 
 function createStep(
   id: string,
-  definition: Layer,
+  layerType: LayerType,
   rawParams: ParameterValueMap,
   seed: number,
   lineage: unknown[],
 ): StepSpec {
-  const params = normalizeParams(definition.parameters, rawParams);
+  const params = normalizeParams(layerType.parameters, rawParams);
   const sortedParams = Object.keys(params)
     .sort()
     .map((key) => [key, params[key]]);
-  lineage.push([definition.type, seed, sortedParams]);
-  return { id, key: JSON.stringify(lineage), name: definition.name, type: definition.type, params, seed };
+  lineage.push([layerType.type, seed, sortedParams]);
+  return {
+    id,
+    key: JSON.stringify(lineage),
+    label: layerType.label,
+    type: layerType.type,
+    params,
+    seed,
+  };
 }

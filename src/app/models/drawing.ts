@@ -1,109 +1,152 @@
-import { Vector2 } from "three";
-import { LayerImage } from "./layerImage";
-import { VoronoiResult } from "./common";
-import Srand from "seeded-rand";
+import Srand from 'seeded-rand';
+import { Vector2 } from 'three';
+import { LayerImage } from './layerImage';
+import { Point, Voronoi } from './voronoi';
 
-const RED: [number, number, number] = [255, 0, 0];
+export type RGB = readonly [number, number, number];
+export type ColorImage = LayerImage & { color: Uint8ClampedArray };
 
-export interface PointDrawOptions {
-    color?: [number, number, number];
-    strokeWidth?: number;
+const RED: RGB = [255, 0, 0];
+const ARROW_HEAD_ANGLE = Math.PI / 6;
+const ARROW_HEAD_LENGTH_PER_STROKE = 4;
+const VORONOI_POINT_WIDTH = 10;
+
+export interface DrawOptions {
+  color?: RGB;
+  strokeWidth?: number;
 }
 
-export interface VectorDrawOptions extends PointDrawOptions {
-    scale?: number;
+export function colorImage(
+  label: string,
+  size: number,
+  elevation: Float32Array,
+  background = 0,
+): ColorImage {
+  return { label, size, elevation, color: new Uint8ClampedArray(size * size * 3).fill(background) };
 }
 
-export function drawPixel(image: LayerImage, x: number, y: number, options: PointDrawOptions = {}) {
-    if (!image.color) {
-        return;
-    }
-
-    const radius = Math.ceil((options.strokeWidth || 1) / 2);
-    const radiusSquared = radius * radius;
-    const roundedX = Math.round(x);
-    const roundedY = Math.round(y);
-    for (let i = -radius; i <= radius; i++) {
-        for (let j = -radius; j <= radius; j++) {
-            if ((roundedX + i) < 0 || (roundedX + i) >= image.size || (roundedY + j) < 0 || (roundedY + j) >= image.size) {
-                continue;
-            }
-
-            if (i * i + j * j > radiusSquared) {
-                continue;
-            }
-            const color = options.color ?? RED;
-
-            const colorIndex = ((roundedX + i) + (roundedY + j) * image.size) * 3;
-            image.color.set(color, colorIndex);
-        }
-    }
+export function mixColors(from: RGB, to: RGB, t: number): RGB {
+  return [
+    from[0] + (to[0] - from[0]) * t,
+    from[1] + (to[1] - from[1]) * t,
+    from[2] + (to[2] - from[2]) * t,
+  ];
 }
 
-export function drawLine(image: LayerImage, fromX: number, fromY: number, toX: number, toY: number, options: PointDrawOptions = {}) {
-    if (!image.color) {
-        return;
-    }
-
-    const dx = toX - fromX;
-    const dy = toY - fromY;
-    const steps = Math.max(Math.abs(dx), Math.abs(dy));
-
-    for (let step = 0; step <= steps; step++) {
-        const x = Math.round(fromX + (dx * step) / steps);
-        const y = Math.round(fromY + (dy * step) / steps);
-        drawPixel(image, x, y, options);
-    }
+export function writeMixedColor(
+  target: Uint8ClampedArray,
+  offset: number,
+  from: RGB,
+  to: RGB,
+  t: number,
+) {
+  target[offset] = from[0] + (to[0] - from[0]) * t;
+  target[offset + 1] = from[1] + (to[1] - from[1]) * t;
+  target[offset + 2] = from[2] + (to[2] - from[2]) * t;
 }
 
-export function drawVector(image: LayerImage, vector: Vector2, x: number, y: number, options: VectorDrawOptions = {}) {
-    if (!image.color) {
-        return;
-    }
-
-    const strokeWidth = options.strokeWidth ?? 1;
-    const factor = options.scale ?? 1;
-    const arrowHeadLength = 4 * strokeWidth;
-    const arrowHeadAngle = Math.PI / 6;
-
-    const angle = Math.atan2(vector.y, vector.x);
-    const leftAngle = angle + Math.PI - arrowHeadAngle;
-    const rightAngle = angle + Math.PI + arrowHeadAngle;
-
-    const leftX = x + vector.x * factor + arrowHeadLength * Math.cos(leftAngle);
-    const leftY = y + vector.y * factor + arrowHeadLength * Math.sin(leftAngle);
-    const rightX = x + vector.x * factor + arrowHeadLength * Math.cos(rightAngle);
-    const rightY = y + vector.y * factor + arrowHeadLength * Math.sin(rightAngle);
-
-    drawLine(image, x + vector.x * factor, y + vector.y * factor, leftX, leftY, options);
-    drawLine(image, x + vector.x * factor, y + vector.y * factor, rightX, rightY, options);
-    drawLine(image, x, y, x + vector.x * factor, y + vector.y * factor, options);
+export function paintGray(image: ColorImage, pixel: number, gray: number) {
+  image.color.fill(gray, pixel * 3, pixel * 3 + 3);
 }
 
-export function drawRegions(image: LayerImage, lookup: ArrayLike<number>, regionCount: number, colorOf: (region: number) => [number, number, number]) {
-    if (!image.color) {
-        return;
+export function drawPixel(image: ColorImage, x: number, y: number, options: DrawOptions = {}) {
+  const radius = Math.ceil((options.strokeWidth || 1) / 2);
+  const radiusSquared = radius * radius;
+  const roundedX = Math.round(x);
+  const roundedY = Math.round(y);
+  const color = options.color ?? RED;
+  for (let i = -radius; i <= radius; i++) {
+    for (let j = -radius; j <= radius; j++) {
+      const pixelX = roundedX + i;
+      const pixelY = roundedY + j;
+      const isInside = pixelX >= 0 && pixelX < image.size && pixelY >= 0 && pixelY < image.size;
+      if (isInside && i * i + j * j <= radiusSquared) {
+        image.color.set(color, (pixelX + pixelY * image.size) * 3);
+      }
     }
-
-    const colors = Array.from({ length: regionCount }, (_, region) => colorOf(region));
-    for (let i = 0; i < lookup.length; i++) {
-        image.color.set(colors[lookup[i]], i * 3);
-    }
+  }
 }
 
-export function drawVoronoi(image: LayerImage, voronoi: VoronoiResult) {
-    const rnd = new Srand(0);
+export function drawLine(
+  image: ColorImage,
+  fromX: number,
+  fromY: number,
+  toX: number,
+  toY: number,
+  options: DrawOptions = {},
+) {
+  const dx = toX - fromX;
+  const dy = toY - fromY;
+  const steps = Math.max(Math.abs(dx), Math.abs(dy));
 
-    if (!image.color) {
-        return;
-    }
+  for (let step = 0; step <= steps; step++) {
+    const x = Math.round(fromX + (dx * step) / steps);
+    const y = Math.round(fromY + (dy * step) / steps);
+    drawPixel(image, x, y, options);
+  }
+}
 
-    const colors = voronoi.points.map(() => [rnd.intInRange(0, 255), rnd.intInRange(0, 255), rnd.intInRange(0, 255)] as [number, number, number]);
-    for (let i = 0; i < voronoi.lookup.length; i++) {
-        image.color.set(colors[voronoi.lookup[i]], i * 3);
-    }
+export function drawPolyline(image: ColorImage, points: readonly Point[], options: DrawOptions) {
+  for (let i = 1; i < points.length; i++) {
+    drawLine(image, points[i - 1].x, points[i - 1].y, points[i].x, points[i].y, options);
+  }
+}
 
-    for (const p of voronoi.points) {
-        drawPixel(image, p.x, p.y, { color: [255, 0, 0], strokeWidth: 10 });
-    }
+export function drawVector(
+  image: ColorImage,
+  vector: Vector2,
+  x: number,
+  y: number,
+  options: DrawOptions = {},
+) {
+  const arrowHeadLength = ARROW_HEAD_LENGTH_PER_STROKE * (options.strokeWidth ?? 1);
+  const angle = Math.atan2(vector.y, vector.x);
+  const leftAngle = angle + Math.PI - ARROW_HEAD_ANGLE;
+  const rightAngle = angle + Math.PI + ARROW_HEAD_ANGLE;
+  const tipX = x + vector.x;
+  const tipY = y + vector.y;
+
+  drawLine(
+    image,
+    tipX,
+    tipY,
+    tipX + arrowHeadLength * Math.cos(leftAngle),
+    tipY + arrowHeadLength * Math.sin(leftAngle),
+    options,
+  );
+  drawLine(
+    image,
+    tipX,
+    tipY,
+    tipX + arrowHeadLength * Math.cos(rightAngle),
+    tipY + arrowHeadLength * Math.sin(rightAngle),
+    options,
+  );
+  drawLine(image, x, y, tipX, tipY, options);
+}
+
+export function drawRegions(
+  image: ColorImage,
+  lookup: ArrayLike<number>,
+  regionCount: number,
+  colorOf: (region: number) => RGB,
+) {
+  const colors = Array.from({ length: regionCount }, (_, region) => colorOf(region));
+  for (let i = 0; i < lookup.length; i++) {
+    image.color.set(colors[lookup[i]], i * 3);
+  }
+}
+
+export function drawVoronoi(image: ColorImage, voronoi: Voronoi) {
+  const random = new Srand(0);
+  const randomChannel = () => random.intInRange(0, 255);
+  drawRegions(image, voronoi.lookup, voronoi.points.length, () => [
+    randomChannel(),
+    randomChannel(),
+    randomChannel(),
+  ]);
+
+  for (const point of voronoi.points) {
+    drawPixel(image, point.x, point.y, { color: RED, strokeWidth: VORONOI_POINT_WIDTH });
+  }
 }

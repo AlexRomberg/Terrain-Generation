@@ -34,14 +34,14 @@ import { FilterLayerState, LayerState } from '../../services/layer-state.service
     LucideEye,
     LucideEyeOff,
     LucidePlus,
-    LucideTrash
+    LucideTrash,
   ],
   selector: 'app-sidebar',
   styleUrl: './sidebar.component.css',
   templateUrl: './sidebar.component.html',
   host: {
-    class: 'grid grid-rows-[auto_auto_1fr_auto] max-h-svh'
-  }
+    class: 'grid grid-rows-[auto_auto_1fr_auto] max-h-svh',
+  },
 })
 export class Sidebar {
   protected state = inject(LayerState);

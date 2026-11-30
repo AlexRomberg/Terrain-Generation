@@ -7,7 +7,8 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "lint": "ng lint"
+    "lint": "ng lint",
+    "format": "prettier --write \"src/**/*.{ts,html,css}\""
   },
   "private": true,
   "packageManager": "npm@11.19.1",
@@ -20,6 +21,7 @@
     "@angular/platform-browser": "^22.2.0",
     "@angular/router": "^22.2.0",
     "@lucide/angular": "^1.52.0",
+    "geotiff": "^3.0.5",
     "idb": "^8.0.4",
     "rxjs": "~7.8.0",
     "seeded-rand": "^4.0.0",

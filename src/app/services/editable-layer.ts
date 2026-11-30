@@ -1,53 +1,38 @@
 import { computed, signal, WritableSignal } from '@angular/core';
+import { LayerType } from '../models/layer';
 import {
-  Layer,
   normalizeParams,
   NumberSpec,
   ParameterSpec,
   ParameterValueMap,
-  SelectOption,
   SelectSpec,
   TextSpec,
-} from './layerDefinition';
+} from '../models/parameterSpec';
 
 export class NumberParameter {
   readonly type = 'number';
-  readonly label: string;
-  readonly min: number;
-  readonly max: number;
-  readonly step: number;
   readonly value: WritableSignal<number>;
 
-  constructor(spec: NumberSpec) {
-    this.label = spec.label;
-    this.min = spec.min;
-    this.max = spec.max;
-    this.step = spec.step;
+  constructor(readonly spec: NumberSpec) {
     this.value = signal(spec.initial);
   }
 }
 
 export class TextParameter {
   readonly type = 'text';
-  readonly label: string;
   readonly value: WritableSignal<string>;
   readonly error = computed(() => this.spec.validate?.(this.value()));
 
-  constructor(private readonly spec: TextSpec) {
-    this.label = spec.label;
+  constructor(readonly spec: TextSpec) {
     this.value = signal(spec.initial);
   }
 }
 
 export class SelectParameter {
   readonly type = 'select';
-  readonly label: string;
-  readonly options: readonly SelectOption[];
   readonly value: WritableSignal<string>;
 
-  constructor(spec: SelectSpec) {
-    this.label = spec.label;
-    this.options = spec.options;
+  constructor(readonly spec: SelectSpec) {
     this.value = signal(spec.initial);
   }
 }
@@ -65,17 +50,17 @@ function createParameter(spec: ParameterSpec): LayerParameter {
   }
 }
 
-export class EditableLayer<D extends Layer = Layer> {
+export class EditableLayer<T extends LayerType = LayerType> {
   readonly parameters: Record<string, LayerParameter>;
 
-  constructor(readonly definition: D) {
+  constructor(readonly layerType: T) {
     this.parameters = Object.fromEntries(
-      Object.entries(definition.parameters).map(([key, spec]) => [key, createParameter(spec)]),
+      Object.entries(layerType.parameters).map(([key, spec]) => [key, createParameter(spec)]),
     );
   }
 
-  get name() {
-    return this.definition.name;
+  get label() {
+    return this.layerType.label;
   }
 
   values(): ParameterValueMap {
@@ -85,7 +70,7 @@ export class EditableLayer<D extends Layer = Layer> {
   }
 
   apply(params: ParameterValueMap) {
-    const values = normalizeParams(this.definition.parameters, params);
+    const values = normalizeParams(this.layerType.parameters, params);
     for (const [key, parameter] of Object.entries(this.parameters)) {
       (parameter.value as WritableSignal<number | string>).set(values[key]);
     }

@@ -1,18 +1,18 @@
-@for (parameter of parameters(); track parameter.label) {
-  @let id = 'param-' + (scope() ?? layer().name) + '-' + parameter.label;
+@for (parameter of parameters(); track parameter.spec.label) {
+  @let id = 'param-' + (scope() ?? layer().label) + '-' + parameter.spec.label;
   @switch (parameter.type) {
     @case ('number') {
       <div class="grid grid-cols-[1fr_auto] grid-rows-2 gap-1 items-center mt-2">
         <label [for]="id" class="block text-sm font-medium text-stone-300">
-          {{ parameter.label }}
+          {{ parameter.spec.label }}
         </label>
         <input
           [id]="id"
           type="range"
           class="w-full h-2 bg-stone-700 rounded-lg appearance-none cursor-pointer row-start-2 col-span-2"
-          [min]="parameter.min"
-          [max]="parameter.max"
-          [step]="parameter.step"
+          [min]="parameter.spec.min"
+          [max]="parameter.spec.max"
+          [step]="parameter.spec.step"
           [(ngModel)]="parameter.value"
         />
         <span>{{ parameter.value() }}</span>
@@ -21,7 +21,7 @@
     @case ('text') {
       <div class="grid gap-1 mt-2">
         <label [for]="id" class="block text-sm font-medium text-stone-300">
-          {{ parameter.label }}
+          {{ parameter.spec.label }}
         </label>
         <input
           #textInput
@@ -41,10 +41,10 @@
     @case ('select') {
       <div class="grid gap-1 mt-2">
         <label [for]="id" class="block text-sm font-medium text-stone-300">
-          {{ parameter.label }}
+          {{ parameter.spec.label }}
         </label>
         <select [id]="id" class="w-full bg-stone-700 p-2 rounded-lg" [(ngModel)]="parameter.value">
-          @for (option of parameter.options; track option.value) {
+          @for (option of parameter.spec.options; track option.value) {
             <option [value]="option.value">{{ option.label }}</option>
           }
         </select>

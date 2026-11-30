@@ -27,6 +27,18 @@
       <div
         class="absolute top-2 right-2 hidden gap-0.5 rounded-md bg-stone-100/90 p-0.5 group-focus-within:flex group-hover:flex dark:bg-stone-900/90"
       >
+        @let copied = copiedId() === entry.id;
+        <button
+          class="action"
+          [title]="copied ? 'Link copied' : 'Copy share link'"
+          (click)="copyShareLink(entry)"
+        >
+          @if (copied) {
+            <svg lucideCheck class="size-4"></svg>
+          } @else {
+            <svg lucideLink class="size-4"></svg>
+          }
+        </button>
         <button class="action" title="Rename" (click)="startRename(entry)">
           <svg lucidePencil class="size-4"></svg>
         </button>

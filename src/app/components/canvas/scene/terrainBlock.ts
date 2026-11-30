@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ELEVATION_SCALE, SIZE, TERRAIN_SIZE } from '../../../models/terrain';
 import { LayerImage } from '../../../models/layerImage';
 import { COLOR, Theme } from './theme';
+import { ValleyHaze } from './valleyHaze';
 
 const SEGMENTS = SIZE - 1;
 const SURFACE_OFFSET = 0.03;
@@ -10,6 +11,7 @@ export class TerrainBlock {
   readonly object = new THREE.Group();
   height = SURFACE_OFFSET;
   private readonly surface = createSurface();
+  private readonly haze = new ValleyHaze();
   private readonly perimeter = buildPerimeter();
   private readonly wallPositions = new THREE.Float32BufferAttribute(
     new Float32Array((this.perimeter.length - 1) * 18),
@@ -23,6 +25,7 @@ export class TerrainBlock {
 
   constructor() {
     this.object.add(this.surface, this.walls, this.bottom);
+    this.haze.attach(this.surface);
     this.updateWalls();
   }
 
@@ -35,6 +38,7 @@ export class TerrainBlock {
 
   applyTheme(theme: Theme) {
     this.walls.material.color.set(theme.walls);
+    this.haze.applyTheme(theme);
   }
 
   dispose() {
@@ -48,13 +52,16 @@ export class TerrainBlock {
   private updateHeights(elevation: Float32Array) {
     const positions = this.surface.geometry.getAttribute('position');
     let top = 0;
+    let bottom = Infinity;
     for (let index = 0; index < elevation.length; index++) {
       const y = elevation[index] * ELEVATION_SCALE;
       positions.setY(index, y);
       top = Math.max(top, y);
+      bottom = Math.min(bottom, y);
     }
     positions.needsUpdate = true;
     this.height = SURFACE_OFFSET + top;
+    this.haze.setRange(bottom, top);
   }
 
   private updateColors(color?: Uint8ClampedArray) {
@@ -127,9 +134,7 @@ export class TerrainBlock {
 
 function createSurface() {
   const surface = new THREE.Mesh(
-    new THREE.PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, SEGMENTS, SEGMENTS).rotateX(
-      -Math.PI / 2,
-    ),
+    new THREE.PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, SEGMENTS, SEGMENTS).rotateX(-Math.PI / 2),
     new THREE.MeshLambertMaterial({
       color: COLOR.STONE[200],
       vertexColors: true,

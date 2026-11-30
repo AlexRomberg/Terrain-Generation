@@ -4,6 +4,8 @@ import { COLOR, Theme } from './theme';
 const PEDESTAL_HEIGHT = 0.2;
 const PEDESTAL_SIZE = 2.2;
 
+export const SUN_POSITION = new THREE.Vector3(4, 7, -4);
+
 export class Stage {
   readonly object = new THREE.Group();
   private readonly grid = createGrid();
@@ -64,7 +66,7 @@ function createPedestalCube() {
 
 function createLight() {
   const light = new THREE.DirectionalLight(0xffffff, 3);
-  light.position.set(4, 7, -4);
+  light.position.copy(SUN_POSITION);
   light.castShadow = true;
   light.shadow.mapSize.set(2048, 2048);
   light.shadow.radius = 5;

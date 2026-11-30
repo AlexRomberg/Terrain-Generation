@@ -10,7 +10,7 @@ export class StepCache {
   private pinned = new Set<string>();
   private totalBytes = 0;
 
-  constructor(private readonly budgetBytes: number) { }
+  constructor(private readonly budgetBytes: number) {}
 
   result(key: string) {
     return this.get(resultId(key))?.[0];

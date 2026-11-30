@@ -35,8 +35,8 @@
       class="grow bg-stone-700 p-2 rounded-lg"
       [(ngModel)]="selectedFilterType"
     >
-      @for (type of state.availableFilterLayers; track type.name) {
-        <option [ngValue]="type">{{ type.name }}</option>
+      @for (layerType of state.availableFilterLayers; track layerType.type) {
+        <option [ngValue]="layerType">{{ layerType.label }}</option>
       }
     </select>
     <button
@@ -74,7 +74,7 @@
               <svg lucideChevronRight></svg>
             </span>
             <h3 class="text-lg truncate" [class.disabled-filter]="!filterLayer.enabled()">
-              {{ filterLayer.layer.name }}
+              {{ filterLayer.layer.label }}
             </h3>
           </button>
           <button
@@ -117,8 +117,8 @@
       class="w-full bg-stone-700 p-2 rounded-lg mb-4"
       [(ngModel)]="state.selectedBaseLayer"
     >
-      @for (layer of state.availableBaseLayers; track layer.name) {
-        <option [ngValue]="layer">{{ layer.name }}</option>
+      @for (layer of state.availableBaseLayers; track layer.layerType.type) {
+        <option [ngValue]="layer">{{ layer.label }}</option>
       }
     </select>
     <app-parameter-card [layer]="state.selectedBaseLayer()" />

@@ -1,5 +1,7 @@
 import { inject, Service, signal } from '@angular/core';
+import { errorMessage } from '../models/errorMessage';
 import { finalKey, pipelineSteps } from '../models/pipelineConfig';
+import { toShareParams } from '../models/shareLink';
 import { LayerState } from './layer-state.service';
 import { LibraryEntry, LibraryStore, StoredResult } from './library-store';
 import { RenderService } from './render.service';
@@ -34,7 +36,7 @@ export class LibraryService {
           this.renderer.storeResult(key, stored.result);
         }
       } catch (error) {
-        this.message.set(`The stored result could not be loaded: ${describe(error)}`);
+        this.message.set(`The stored result could not be loaded: ${errorMessage(error)}`);
       }
     }
 
@@ -49,7 +51,10 @@ export class LibraryService {
     this.message.set(undefined);
 
     try {
-      if ((this.renderer.isDirty() || !this.renderer.rendered()) && !(await this.renderer.render())) {
+      if (
+        (this.renderer.isDirty() || !this.renderer.rendered()) &&
+        !(await this.renderer.render())
+      ) {
         return;
       }
       const rendered = this.renderer.rendered()!;
@@ -65,9 +70,21 @@ export class LibraryService {
       this.entries.update((entries) => [...entries, entry]);
       this.activeId.set(entry.id);
     } catch (error) {
-      this.message.set(`Saving failed: ${describe(error)}`);
+      this.message.set(`Saving failed: ${errorMessage(error)}`);
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  async copyShareLink(entry: LibraryEntry) {
+    const url = new URL(location.pathname, location.origin);
+    url.search = toShareParams(entry.config).toString();
+    try {
+      await navigator.clipboard.writeText(url.href);
+      return true;
+    } catch (error) {
+      this.message.set(`Copying the link failed: ${errorMessage(error)}`);
+      return false;
     }
   }
 
@@ -75,9 +92,11 @@ export class LibraryService {
     const renamed = { ...entry, name };
     try {
       await this.store.save(renamed);
-      this.entries.update((entries) => entries.map((existing) => (existing.id === entry.id ? renamed : existing)));
+      this.entries.update((entries) =>
+        entries.map((existing) => (existing.id === entry.id ? renamed : existing)),
+      );
     } catch (error) {
-      this.message.set(`Renaming failed: ${describe(error)}`);
+      this.message.set(`Renaming failed: ${errorMessage(error)}`);
     }
   }
 
@@ -89,7 +108,7 @@ export class LibraryService {
         this.activeId.set(undefined);
       }
     } catch (error) {
-      this.message.set(`Deleting failed: ${describe(error)}`);
+      this.message.set(`Deleting failed: ${errorMessage(error)}`);
     }
   }
 
@@ -99,7 +118,9 @@ export class LibraryService {
       await this.store.save(entry, result);
     } catch (error) {
       await this.store.save(entry);
-      this.message.set(`The result could not be stored (${describe(error)}), saved the parameters only.`);
+      this.message.set(
+        `The result could not be stored (${errorMessage(error)}), saved the parameters only.`,
+      );
     }
   }
 
@@ -108,11 +129,7 @@ export class LibraryService {
       const entries = await this.store.list();
       this.entries.set(entries.sort((a, b) => a.createdAt - b.createdAt));
     } catch (error) {
-      this.message.set(`The presets could not be loaded: ${describe(error)}`);
+      this.message.set(`The presets could not be loaded: ${errorMessage(error)}`);
     }
   }
-}
-
-function describe(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
 }

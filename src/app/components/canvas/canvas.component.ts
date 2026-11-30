@@ -11,7 +11,13 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
-import { LucideImages, LucideListChevronsDownUp, LucideListChevronsUpDown, LucideLoaderCircle, LucideX } from '@lucide/angular';
+import {
+  LucideImages,
+  LucideListChevronsDownUp,
+  LucideListChevronsUpDown,
+  LucideLoaderCircle,
+  LucideX,
+} from '@lucide/angular';
 import { RenderService } from '../../services/render.service';
 import { ThumbnailCapture } from '../../services/library.service';
 import { ExportMenu } from '../export-menu/export-menu.component';
@@ -71,11 +77,11 @@ export class Canvas {
   private stackLayout = computed(() =>
     this.layersVisible()
       ? buildStackLayout(
-        this.steps(),
-        this.focusedLayer(),
-        this.focusedLayers.hasValue() ? this.focusedLayers.value() : undefined,
-        this.complete(),
-      )
+          this.steps(),
+          this.focusedLayer(),
+          this.focusedLayers.hasValue() ? this.focusedLayers.value() : undefined,
+          this.complete(),
+        )
       : undefined,
   );
 

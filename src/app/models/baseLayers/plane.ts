@@ -1,20 +1,13 @@
-import { BaseLayer } from '../layerDefinition';
+import { BaseLayer } from '../layer';
 import { layerImage } from '../layerImage';
 import { SIZE } from '../terrain';
 
-const parameters = {};
-
-export class Plane implements BaseLayer<typeof parameters> {
-  readonly role = 'base';
-  readonly type = 'plane';
-  readonly name = 'Plane';
-  readonly parameters = parameters;
+export class Plane extends BaseLayer {
+  static readonly type = 'plane';
+  static readonly label = 'Plane';
+  static readonly parameters = {};
 
   render() {
-    return layerImage('Plane', SIZE, new Float32Array(SIZE * SIZE));
-  }
-
-  renderLayers() {
-    return [this.render()];
+    return layerImage(Plane.label, SIZE, new Float32Array(SIZE * SIZE));
   }
 }
