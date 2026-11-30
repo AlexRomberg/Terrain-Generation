@@ -7,7 +7,7 @@ import { ColorFilter } from './filterLayers/colorFilter';
 import { FunctionFilter } from './filterLayers/functionFilter';
 import { HydraulicErosion } from './filterLayers/hydraulicErosion';
 import { StatelessErosion } from './filterLayers/statelessErosion';
-import { VegetationAwareColorFilter } from './filterLayers/VegetationAwareColorFilter';
+import { VegetationAwareColorFilter } from './filterLayers/vegetationAwareColorFilter';
 import { BaseLayerType, FilterLayerType, Layer } from './layer';
 import { LayerImage } from './layerImage';
 import type { StepSpec } from './pipelineConfig';
