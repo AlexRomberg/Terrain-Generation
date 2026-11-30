@@ -33,6 +33,18 @@ export function mixColors(from: RGB, to: RGB, t: number): RGB {
   ];
 }
 
+export function writeMixedColor(
+  target: Uint8ClampedArray,
+  offset: number,
+  from: RGB,
+  to: RGB,
+  t: number,
+) {
+  target[offset] = from[0] + (to[0] - from[0]) * t;
+  target[offset + 1] = from[1] + (to[1] - from[1]) * t;
+  target[offset + 2] = from[2] + (to[2] - from[2]) * t;
+}
+
 export function paintGray(image: ColorImage, pixel: number, gray: number) {
   image.color.fill(gray, pixel * 3, pixel * 3 + 3);
 }

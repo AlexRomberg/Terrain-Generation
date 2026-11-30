@@ -7,6 +7,7 @@ import { ColorFilter } from './filterLayers/colorFilter';
 import { FunctionFilter } from './filterLayers/functionFilter';
 import { HydraulicErosion } from './filterLayers/hydraulicErosion';
 import { StatelessErosion } from './filterLayers/statelessErosion';
+import { VegetationAwareColorFilter } from './filterLayers/VegetationAwareColorFilter';
 import { BaseLayerType, FilterLayerType, Layer } from './layer';
 import { LayerImage } from './layerImage';
 import type { StepSpec } from './pipelineConfig';
@@ -24,6 +25,7 @@ export const FILTER_LAYER_TYPES = [
   StatelessErosion,
   HydraulicErosion,
   ColorFilter,
+  VegetationAwareColorFilter,
 ] satisfies readonly FilterLayerType[];
 
 export function findBaseLayerType(type: string): BaseLayerType | undefined {
