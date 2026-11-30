@@ -23,6 +23,8 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
+    env:
+      NG_BUILD_OPTIMIZE_CHUNKS: '0'
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
