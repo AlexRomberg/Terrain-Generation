@@ -1,10 +1,16 @@
 import { Service, signal, WritableSignal } from '@angular/core';
+import { StatelessErosion } from '../models/filterLayers/statelessErosion';
+import { VegetationAwareColorFilter } from '../models/filterLayers/vegetationAwareColorFilter';
 import { BaseLayerType, FilterLayerType } from '../models/layer';
 import { BASE_LAYER_TYPES, FILTER_LAYER_TYPES, findFilterLayerType } from '../models/layerRegistry';
 import { PipelineConfig } from '../models/pipelineConfig';
 import { EditableLayer } from './editable-layer';
 
 const MAX_SEED = 1000000;
+const DEFAULT_FILTER_LAYERS: readonly FilterLayerType[] = [
+  StatelessErosion,
+  VegetationAwareColorFilter,
+];
 
 export interface FilterLayerState {
   id: number;
@@ -23,7 +29,9 @@ export class LayerState {
   readonly availableFilterLayers: readonly FilterLayerType[] = FILTER_LAYER_TYPES;
 
   private nextFilterId = 0;
-  private readonly filterLayerList = signal<readonly FilterLayerState[]>([]);
+  private readonly filterLayerList = signal<readonly FilterLayerState[]>(
+    DEFAULT_FILTER_LAYERS.map((layerType) => this.createFilterLayer(layerType)),
+  );
   readonly filterLayers = this.filterLayerList.asReadonly();
 
   readonly seed = signal(this.generateSeed());
