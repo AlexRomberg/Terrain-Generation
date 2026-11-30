@@ -1,0 +1,119 @@
+@if (test.sessionRunning()) {
+  <app-ab-session />
+} @else {
+  <main class="mx-auto grid max-w-2xl gap-4 p-8">
+    <header class="grid gap-1">
+      <h1 class="text-2xl font-semibold">Realism A/B test</h1>
+      <p class="text-sm text-stone-600 dark:text-stone-400">
+        “{{ test.question }}” · test {{ test.testHash }}
+      </p>
+    </header>
+
+    <section class="grid gap-3 rounded-3xl bg-stone-300 p-4 dark:bg-stone-800">
+      <h2 class="flex items-center justify-between font-medium">
+        Presets
+        <span class="text-sm font-normal text-stone-600 tabular-nums dark:text-stone-400">
+          {{ readyCount() }}/{{ test.presets.length }} ready
+        </span>
+      </h2>
+      <ul class="grid gap-1">
+        @for (preset of test.presets; track preset.preset.id) {
+          <li class="grid gap-1 rounded-lg bg-stone-200 px-3 py-2 text-sm dark:bg-stone-700">
+            <div class="flex items-center gap-2">
+              @switch (preset.status()) {
+                @case ('ready') {
+                  <svg
+                    lucideCheck
+                    class="size-4 shrink-0 text-emerald-700 dark:text-emerald-400"
+                  ></svg>
+                }
+                @case ('rendering') {
+                  <svg lucideLoaderCircle class="size-4 shrink-0 animate-spin"></svg>
+                }
+                @case ('error') {
+                  <svg
+                    lucideTriangleAlert
+                    class="size-4 shrink-0 text-red-700 dark:text-red-400"
+                  ></svg>
+                }
+                @default {
+                  <svg lucideHourglass class="size-4 shrink-0 text-stone-500"></svg>
+                }
+              }
+              <span class="grow truncate" [title]="preset.preset.url">{{
+                preset.preset.label
+              }}</span>
+              @if (preset.status() === 'rendering') {
+                <span class="text-stone-600 tabular-nums dark:text-stone-300">
+                  {{ test.renderPercent() }}%
+                </span>
+              }
+              <span class="shrink-0 text-stone-500 dark:text-stone-400">{{
+                preset.preset.id
+              }}</span>
+            </div>
+            @if (preset.error(); as error) {
+              <p class="text-red-700 dark:text-red-400" role="alert">{{ error }}</p>
+            }
+          </li>
+        } @empty {
+          <li class="text-sm text-stone-600 dark:text-stone-400">
+            No presets configured in abTestConfig.ts.
+          </li>
+        }
+      </ul>
+      @if (test.hasErrors() && !test.preparing()) {
+        <button
+          class="flex cursor-pointer items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-stone-400 active:bg-stone-500 dark:hover:bg-stone-700 dark:active:bg-stone-600"
+          (click)="test.prepare()"
+        >
+          <svg lucideRotateCcw class="size-4"></svg>
+          Retry failed presets
+        </button>
+      }
+    </section>
+
+    <section class="grid gap-3 rounded-3xl bg-stone-300 p-4 dark:bg-stone-800">
+      <h2 class="flex items-center justify-between font-medium">
+        Sessions
+        <span class="text-sm font-normal text-stone-600 tabular-nums dark:text-stone-400">
+          {{ test.sessions().length }} recorded, {{ completeCount() }} complete
+        </span>
+      </h2>
+      <div class="flex gap-2">
+        <button
+          class="flex grow items-center justify-center gap-2 rounded-lg bg-cyan-500 px-3 py-2 font-medium text-stone-950 enabled:cursor-pointer enabled:hover:bg-cyan-400 enabled:active:bg-cyan-600 disabled:opacity-40"
+          [disabled]="!test.ready()"
+          (click)="test.startSession()"
+        >
+          <svg lucidePlay class="size-4"></svg>
+          Start session {{ test.nextSession() }}
+        </button>
+        <button
+          class="flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm enabled:cursor-pointer enabled:hover:bg-stone-400 enabled:active:bg-stone-500 disabled:opacity-40 dark:enabled:hover:bg-stone-700 dark:enabled:active:bg-stone-600"
+          [disabled]="!test.sessions().length"
+          (click)="test.downloadResponses()"
+        >
+          <svg lucideDownload class="size-4"></svg>
+          Download responses (JSON)
+        </button>
+      </div>
+      <p class="text-sm text-stone-600 dark:text-stone-400">
+        ← / → choose A / B · Esc aborts a session (answers so far are kept)
+      </p>
+    </section>
+
+    @if (test.message(); as message) {
+      <p class="flex items-center gap-1 text-sm text-red-700 dark:text-red-400" role="alert">
+        {{ message }}
+        <button
+          class="cursor-pointer rounded p-1 hover:bg-stone-300 dark:hover:bg-stone-700"
+          title="Dismiss"
+          (click)="test.message.set(undefined)"
+        >
+          <svg lucideX class="size-3"></svg>
+        </button>
+      </p>
+    }
+  </main>
+}

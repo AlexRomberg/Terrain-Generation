@@ -10,7 +10,7 @@ export const COLOR = {
   },
 };
 
-const THEME = {
+export const THEME = {
   light: {
     background: COLOR.STONE[200],
     grid: COLOR.STONE[400],

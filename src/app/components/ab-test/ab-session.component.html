@@ -1,0 +1,56 @@
+<canvas class="absolute inset-0 size-full" #canvasRef></canvas>
+<div
+  class="pointer-events-none absolute inset-y-0 left-1/2 w-1 -translate-x-1/2 bg-stone-300"
+></div>
+
+@if (!showing()) {
+  <div class="absolute inset-0 grid place-items-center bg-stone-100 text-stone-500">
+    @if (error(); as error) {
+      <div class="flex items-center gap-2 text-sm text-red-700" role="alert">
+        {{ error }}
+        <button
+          class="flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 hover:bg-stone-300"
+          (click)="present()"
+        >
+          <svg lucideRotateCcw class="size-4"></svg>
+          Retry
+        </button>
+      </div>
+    } @else {
+      <svg lucideLoaderCircle class="size-6 animate-spin"></svg>
+    }
+  </div>
+}
+
+<p
+  class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-lg bg-stone-100/70 px-3 py-1 whitespace-nowrap backdrop-blur-sm"
+>
+  {{ test.question }}
+</p>
+<span
+  class="pointer-events-none absolute top-3 left-3 rounded-lg bg-stone-100/70 px-2 py-1 text-sm text-stone-600 tabular-nums backdrop-blur-sm"
+>
+  {{ test.trialNumber() }} / {{ test.trialCount() }}
+</span>
+<button
+  class="absolute top-2 right-2 grid size-10 cursor-pointer place-items-center rounded-lg bg-stone-100/70 text-stone-600 backdrop-blur-sm hover:bg-stone-300"
+  title="Abort session (Esc)"
+  (click)="test.abortSession()"
+>
+  <svg lucideX></svg>
+</button>
+
+<div class="pointer-events-none absolute inset-x-0 bottom-6 grid grid-cols-2">
+  <div class="grid place-items-center">
+    <button class="choice" [disabled]="!showing()" (click)="choose('left')">
+      A
+      <kbd class="text-sm opacity-60">←</kbd>
+    </button>
+  </div>
+  <div class="grid place-items-center">
+    <button class="choice" [disabled]="!showing()" (click)="choose('right')">
+      B
+      <kbd class="text-sm opacity-60">→</kbd>
+    </button>
+  </div>
+</div>
