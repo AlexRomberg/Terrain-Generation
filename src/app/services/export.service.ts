@@ -3,6 +3,7 @@ import { errorMessage } from '../models/errorMessage';
 import { LayerImage } from '../models/layerImage';
 import { ExportFormat } from '../render/exporters';
 import { RenderRequestKind, RenderResponseKind, runWorker } from '../render/renderProtocol';
+import { download } from './download';
 import { RenderService } from './render.service';
 
 const LAYER_IMAGE_FORMATS = ['heightmap', 'colormap'] as const;
@@ -98,13 +99,4 @@ function slug(text: string) {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '') || 'layer'
   );
-}
-
-function download(file: Blob, name: string) {
-  const url = URL.createObjectURL(file);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
 }

@@ -11,6 +11,8 @@ import { TerrainBlock } from './terrainBlock';
 import { Theme, watchColorScheme } from './theme';
 
 const MAX_FRAME_TIME = 0.1;
+export const FOG_NEAR = 10;
+export const FOG_FAR = 25;
 const FOOTPRINT_CORNERS = [
   [-1, -1],
   [-1, 1],
@@ -35,7 +37,7 @@ export class TerrainView {
   private readonly camera = createCamera();
   private readonly scene = new THREE.Scene();
   private readonly background = new THREE.Color();
-  private readonly fog = new THREE.Fog(this.background, 10, 25);
+  private readonly fog = new THREE.Fog(this.background, FOG_NEAR, FOG_FAR);
   private readonly stage = new Stage();
   private readonly terrainBlock = new TerrainBlock();
   private readonly stack: LayerStack;
@@ -193,11 +195,7 @@ export class TerrainView {
   }
 
   private createControls() {
-    const controls = new OrbitControls(this.camera, this.canvas);
-    controls.enableDamping = true;
-    controls.minDistance = 1;
-    controls.maxDistance = 10;
-    controls.maxPolarAngle = Math.PI / 2 - 0.01;
+    const controls = createOrbitControls(this.camera, this.canvas);
     controls.addEventListener('change', () => {
       this.needsRender = true;
     });
@@ -213,7 +211,16 @@ export class TerrainView {
   }
 }
 
-function createRenderer(canvas: HTMLCanvasElement) {
+export function createOrbitControls(camera: THREE.Camera, canvas: HTMLCanvasElement) {
+  const controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.minDistance = 1;
+  controls.maxDistance = 10;
+  controls.maxPolarAngle = Math.PI / 2 - 0.01;
+  return controls;
+}
+
+export function createRenderer(canvas: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: true,
@@ -225,7 +232,7 @@ function createRenderer(canvas: HTMLCanvasElement) {
   return renderer;
 }
 
-function createCamera() {
+export function createCamera() {
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);
   camera.position.set(3, 3, 3);
   return camera;
