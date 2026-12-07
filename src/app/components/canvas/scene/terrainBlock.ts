@@ -41,6 +41,16 @@ export class TerrainBlock {
     this.haze.applyTheme(theme);
   }
 
+  sampleSurface(stride: number) {
+    const points: THREE.Vector3[] = [];
+    for (let row = 0; row < SIZE; row += stride) {
+      for (let col = 0; col < SIZE; col += stride) {
+        points.push(new THREE.Vector3().fromArray(this.surfacePoint(row * SIZE + col)));
+      }
+    }
+    return points;
+  }
+
   dispose() {
     this.surface.geometry.dispose();
     this.surface.material.dispose();

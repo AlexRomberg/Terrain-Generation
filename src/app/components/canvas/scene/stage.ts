@@ -3,6 +3,8 @@ import { COLOR, Theme } from './theme';
 
 const PEDESTAL_HEIGHT = 0.2;
 const PEDESTAL_SIZE = 2.2;
+const SHADOW_MAP_SIZE = 2048;
+const SHADOW_RADIUS = 5;
 
 export const SUN_POSITION = new THREE.Vector3(4, 7, -4);
 
@@ -10,23 +12,43 @@ export class Stage {
   readonly object = new THREE.Group();
   private readonly grid = createGrid();
   private readonly floor = createFloor();
+  private readonly ground = new THREE.Group().add(this.grid, this.floor);
   private readonly pedestal = createPedestalCube();
   private readonly light = createLight();
 
   constructor() {
-    this.object.add(
-      this.grid,
-      this.floor,
-      this.pedestal,
-      this.light,
-      new THREE.AmbientLight(0xffffff, 0.1),
-    );
+    this.object.add(this.ground, this.pedestal, this.light, new THREE.AmbientLight(0xffffff, 0.1));
   }
 
   applyTheme(theme: Theme) {
     this.grid.material.color.set(theme.grid);
     this.floor.material.color.set(theme.shadow);
     this.floor.material.opacity = theme.shadowOpacity;
+  }
+
+  pedestalCorners() {
+    const half = PEDESTAL_SIZE / 2;
+    return [-half, half].flatMap((x) =>
+      [-PEDESTAL_HEIGHT, 0].flatMap((y) => [-half, half].map((z) => new THREE.Vector3(x, y, z))),
+    );
+  }
+
+  setGroundVisible(visible: boolean) {
+    const wasVisible = this.ground.visible;
+    this.ground.visible = visible;
+    return () => {
+      this.ground.visible = wasVisible;
+    };
+  }
+
+  sharpenShadows(factor: number) {
+    const { shadow } = this.light;
+    shadow.mapSize.setScalar(SHADOW_MAP_SIZE * factor);
+    shadow.radius = SHADOW_RADIUS * factor;
+    return () => {
+      shadow.mapSize.setScalar(SHADOW_MAP_SIZE);
+      shadow.radius = SHADOW_RADIUS;
+    };
   }
 
   dispose() {
@@ -68,8 +90,8 @@ function createLight() {
   const light = new THREE.DirectionalLight(0xffffff, 3);
   light.position.copy(SUN_POSITION);
   light.castShadow = true;
-  light.shadow.mapSize.set(2048, 2048);
-  light.shadow.radius = 5;
+  light.shadow.mapSize.setScalar(SHADOW_MAP_SIZE);
+  light.shadow.radius = SHADOW_RADIUS;
   light.shadow.normalBias = 0.02;
   light.shadow.camera.left = -3;
   light.shadow.camera.bottom = -3;

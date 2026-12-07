@@ -8,6 +8,8 @@ import { RenderService } from './render.service';
 
 const LAYER_IMAGE_FORMATS = ['heightmap', 'colormap'] as const;
 
+export type PhotoCapture = () => Promise<Blob>;
+
 const FILE_NAMES: Record<ExportFormat, string> = {
   stl: 'terrain.stl',
   obj: 'terrain.obj',
@@ -20,6 +22,7 @@ export class ExportService {
   private readonly renderer = inject(RenderService);
   readonly busy = signal(false);
   readonly error = signal<string | undefined>(undefined);
+  readonly photoFileName = 'photo.png';
 
   getFileName(format: ExportFormat) {
     return FILE_NAMES[format];
@@ -27,20 +30,13 @@ export class ExportService {
 
   async export(format: ExportFormat) {
     const image = this.renderer.rendered()?.steps.at(-1)?.result;
-    if (!image || this.busy()) {
-      return;
+    if (image) {
+      await this.saveFile(this.getFileName(format), () => this.run(image, format));
     }
+  }
 
-    const name = this.getFileName(format);
-    this.error.set(undefined);
-    this.busy.set(true);
-    try {
-      download(await this.run(image, format), name);
-    } catch (error) {
-      this.error.set(`Export failed: ${errorMessage(error)}`);
-    } finally {
-      this.busy.set(false);
-    }
+  exportPhoto(capture: PhotoCapture) {
+    return this.saveFile(this.photoFileName, capture);
   }
 
   // HACK (ARO): This is for documentation use, exposed on window scope
@@ -75,6 +71,21 @@ export class ExportService {
       for (const [layerIndex, image] of images.entries()) {
         await this.exportImage(image, `${index}-${layerIndex}-${slug(image.label)}`);
       }
+    }
+  }
+
+  private async saveFile(name: string, createFile: () => Promise<Blob>) {
+    if (this.busy()) {
+      return;
+    }
+    this.error.set(undefined);
+    this.busy.set(true);
+    try {
+      download(await createFile(), name);
+    } catch (error) {
+      this.error.set(`Export failed: ${errorMessage(error)}`);
+    } finally {
+      this.busy.set(false);
     }
   }
 

@@ -1,9 +1,9 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { ConnectedPosition } from '@angular/cdk/overlay';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { LucideDownload, LucideLoaderCircle, LucideTriangleAlert } from '@lucide/angular';
 import { ExportFormat } from '../../render/exporters';
-import { ExportService } from '../../services/export.service';
+import { ExportService, PhotoCapture } from '../../services/export.service';
 import { RenderService } from '../../services/render.service';
 
 const MENU_POSITIONS: ConnectedPosition[] = [
@@ -23,6 +23,8 @@ const MENU_POSITIONS: ConnectedPosition[] = [
   templateUrl: './export-menu.component.html',
 })
 export class ExportMenu {
+  readonly capturePhoto = input.required<PhotoCapture>();
+
   private readonly renderer = inject(RenderService);
   protected readonly exporter = inject(ExportService);
 

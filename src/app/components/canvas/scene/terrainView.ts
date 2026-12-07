@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { LayerImage } from '../../../models/layerImage';
 import { StackLayout } from '../stackLayout';
+import { fitCameraToPoints } from './cameraFit';
 import { DampedValue } from './dampedValue';
 import { LayerStack, StackLabel } from './layerStack';
 import { LayerTextures } from './layerTextures';
@@ -13,6 +14,29 @@ import { Theme, watchColorScheme } from './theme';
 const MAX_FRAME_TIME = 0.1;
 export const FOG_NEAR = 10;
 export const FOG_FAR = 25;
+const STILL_FIELD_OF_VIEW = 40;
+const STILL_FRAME_FILL = 0.9;
+const STILL_SAMPLE_STRIDE = 16;
+
+interface StillShot {
+  viewDirection: THREE.Vector3;
+  groundVisible: boolean;
+  supersampling: number;
+  shadowDetail: number;
+}
+
+const THUMBNAIL_SHOT: StillShot = {
+  viewDirection: new THREE.Vector3(-2.3, -1.8, -2.3),
+  groundVisible: true,
+  supersampling: 2,
+  shadowDetail: 1,
+};
+const PHOTO_SHOT: StillShot = {
+  viewDirection: new THREE.Vector3(-2.3, -2.7, -2.3),
+  groundVisible: false,
+  supersampling: 1,
+  shadowDetail: 2,
+};
 const FOOTPRINT_CORNERS = [
   [-1, -1],
   [-1, 1],
@@ -44,7 +68,7 @@ export class TerrainView {
   private readonly cameraLift = new DampedValue(0);
   private readonly projection = new THREE.Vector3();
   private readonly disposers: (() => void)[] = [];
-  private readonly thumbnailCamera = createThumbnailCamera();
+  private readonly stillCamera = createStillCamera();
   private terrainImage?: LayerImage;
   private needsRender = true;
   private previousTime = 0;
@@ -80,41 +104,17 @@ export class TerrainView {
   }
 
   captureThumbnail(width: number, height: number) {
-    const size = this.renderer.getSize(new THREE.Vector2());
-    const pixelRatio = this.renderer.getPixelRatio();
-    const restoreStack = this.stack.isolateTerrain();
+    return this.renderStill(width, height, THUMBNAIL_SHOT).toDataURL('image/webp', 0.85);
+  }
 
-    this.thumbnailCamera.aspect = width / height;
-    this.thumbnailCamera.updateProjectionMatrix();
-    this.renderer.setScissorTest(true);
-    this.renderer.setScissor(0, 0, width, height);
-    this.renderer.setViewport(0, 0, width, height);
-    this.renderer.render(this.scene, this.thumbnailCamera);
-
-    const output = document.createElement('canvas');
-    output.width = width;
-    output.height = height;
-    const context = output.getContext('2d');
-    if (context) {
-      context.imageSmoothingQuality = 'high';
-      context.drawImage(
-        this.canvas,
-        0,
-        this.canvas.height - height * pixelRatio,
-        width * pixelRatio,
-        height * pixelRatio,
-        0,
-        0,
-        width,
-        height,
-      );
-    }
-
-    this.renderer.setScissorTest(false);
-    this.renderer.setViewport(0, 0, size.x, size.y);
-    restoreStack();
-    this.renderer.render(this.scene, this.camera);
-    return context ? output.toDataURL('image/webp', 0.85) : undefined;
+  capturePhoto(width: number, height: number) {
+    const photo = this.renderStill(width, height, PHOTO_SHOT);
+    return new Promise<Blob>((resolve, reject) =>
+      photo.toBlob(
+        (file) => (file ? resolve(file) : reject(new Error('The photo could not be encoded'))),
+        'image/png',
+      ),
+    );
   }
 
   showStack(layout?: StackLayout) {
@@ -153,6 +153,60 @@ export class TerrainView {
       this.renderer.render(this.scene, this.camera);
       this.events.onRendered();
     }
+  }
+
+  private renderStill(width: number, height: number, shot: StillShot) {
+    const size = this.renderer.getSize(new THREE.Vector2());
+    const pixelRatio = this.renderer.getPixelRatio();
+    const restoreStack = this.stack.isolateTerrain();
+    const restoreGround = this.stage.setGroundVisible(shot.groundVisible);
+    const restoreShadows = this.stage.sharpenShadows(shot.shadowDetail);
+    try {
+      this.renderer.setDrawingBufferSize(width, height, shot.supersampling);
+      this.assertDrawingBufferSize(width * shot.supersampling, height * shot.supersampling);
+      this.frameStillCamera(width / height, shot.viewDirection);
+      this.renderer.render(this.scene, this.stillCamera);
+      return this.copyCanvas(width, height);
+    } finally {
+      restoreShadows();
+      restoreGround();
+      restoreStack();
+      this.renderer.setDrawingBufferSize(size.x, size.y, pixelRatio);
+      this.renderer.render(this.scene, this.camera);
+    }
+  }
+
+  private assertDrawingBufferSize(width: number, height: number) {
+    const { drawingBufferWidth, drawingBufferHeight } = this.renderer.getContext();
+    if (drawingBufferWidth < width || drawingBufferHeight < height) {
+      throw new Error(
+        `This browser can only render ${drawingBufferWidth}×${drawingBufferHeight} px, not ${width}×${height} px`,
+      );
+    }
+  }
+
+  private frameStillCamera(aspect: number, viewDirection: THREE.Vector3) {
+    this.stillCamera.aspect = aspect;
+    this.stillCamera.updateProjectionMatrix();
+    fitCameraToPoints(
+      this.stillCamera,
+      viewDirection,
+      [...this.stage.pedestalCorners(), ...this.terrainBlock.sampleSurface(STILL_SAMPLE_STRIDE)],
+      STILL_FRAME_FILL,
+    );
+  }
+
+  private copyCanvas(width: number, height: number) {
+    const output = document.createElement('canvas');
+    output.width = width;
+    output.height = height;
+    const context = output.getContext('2d');
+    if (!context) {
+      throw new Error('The image could not be copied');
+    }
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(this.canvas, 0, 0, width, height);
+    return output;
   }
 
   private animate(delta: number) {
@@ -238,9 +292,6 @@ export function createCamera() {
   return camera;
 }
 
-function createThumbnailCamera() {
-  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
-  camera.position.set(2.3, 1.9, 2.3);
-  camera.lookAt(0, 0.1, 0);
-  return camera;
+function createStillCamera() {
+  return new THREE.PerspectiveCamera(STILL_FIELD_OF_VIEW, 1, 0.1, 100);
 }

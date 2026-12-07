@@ -18,6 +18,7 @@ import {
   LucideLoaderCircle,
   LucideX,
 } from '@lucide/angular';
+import { PhotoCapture } from '../../services/export.service';
 import { RenderService } from '../../services/render.service';
 import { ThumbnailCapture } from '../../services/library.service';
 import { ExportMenu } from '../export-menu/export-menu.component';
@@ -29,6 +30,8 @@ import { buildStackLayout, FocusedLayers } from './stackLayout';
 const LABEL_GAP = 16;
 const THUMBNAIL_WIDTH = 320;
 const THUMBNAIL_HEIGHT = 200;
+const PHOTO_WIDTH = 3840;
+const PHOTO_HEIGHT = 2160;
 
 @Component({
   selector: 'app-canvas',
@@ -85,14 +88,15 @@ export class Canvas {
       : undefined,
   );
 
-  protected readonly captureThumbnail: ThumbnailCapture = () => {
-    const view = this.view();
-    const result = this.steps().at(-1)?.result;
-    if (!view || !result) {
-      return undefined;
+  protected readonly captureThumbnail: ThumbnailCapture = () =>
+    this.showFinalTerrain()?.captureThumbnail(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT);
+
+  protected readonly capturePhoto: PhotoCapture = async () => {
+    const view = this.showFinalTerrain();
+    if (!view) {
+      throw new Error('There is no terrain to photograph yet');
     }
-    view.showTerrain(result);
-    return view.captureThumbnail(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT);
+    return view.capturePhoto(PHOTO_WIDTH, PHOTO_HEIGHT);
   };
 
   constructor() {
@@ -126,6 +130,16 @@ export class Canvas {
 
   protected toggleFocus(id: string) {
     this.focusedLayer.set(this.focusedLayer() === id ? undefined : id);
+  }
+
+  private showFinalTerrain() {
+    const view = this.view();
+    const result = this.steps().at(-1)?.result;
+    if (!view || !result) {
+      return undefined;
+    }
+    view.showTerrain(result);
+    return view;
   }
 
   private positionLabels() {

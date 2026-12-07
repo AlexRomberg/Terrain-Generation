@@ -35,5 +35,13 @@
         {{ exporter.getFileName(format) }}
       </button>
     }
+    <button
+      cdkMenuItem
+      [class]="option"
+      [cdkMenuItemDisabled]="busy || !result()"
+      (cdkMenuItemTriggered)="exporter.exportPhoto(capturePhoto())"
+    >
+      {{ exporter.photoFileName }}
+    </button>
   </div>
 </ng-template>
